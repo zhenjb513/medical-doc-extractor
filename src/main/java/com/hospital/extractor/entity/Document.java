@@ -5,6 +5,7 @@ import lombok.Data;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Map;
 
@@ -60,7 +61,7 @@ public class Document {
 
     /** 整体置信度（0-1） */
     @Column(name = "confidence_score", precision = 5, scale = 4)
-    private Double confidenceScore;
+    private BigDecimal confidenceScore;
 
     /** 错误信息 */
     @Column(name = "error_message", columnDefinition = "text")

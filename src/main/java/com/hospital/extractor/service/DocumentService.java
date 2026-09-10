@@ -1,0 +1,213 @@
+package com.hospital.extractor.service;
+
+import com.hospital.extractor.dto.DocumentCategory;
+import com.hospital.extractor.dto.ExtractionStatus;
+import com.hospital.extractor.entity.Document;
+import com.hospital.extractor.repository.DocumentRepository;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * 文档服务
+ * 处理文档上传、存储、元数据提取、文档CRUD
+ */
+@Slf4j
+@Service
+public class DocumentService {
+
+    @Autowired
+    private DocumentRepository documentRepository;
+
+    @Autowired
+    private DocumentParserService documentParserService;
+
+    @Value("${app.upload-path:D:/AI/medical-doc-extractor/uploads}")
+    private String uploadPath;
+
+    /**
+     * 上传文档
+     *
+     * @param file 上传的文件
+     * @return 保存后的文档实体
+     */
+    public Document upload(MultipartFile file) throws IOException {
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("上传文件不能为空");
+        }
+
+        String originalFileName = file.getOriginalFilename();
+        log.info("开始上传文档: {}", originalFileName);
+
+        // 确保上传目录存在
+        Path uploadDir = Path.of(uploadPath);
+        if (!Files.exists(uploadDir)) {
+            Files.createDirectories(uploadDir);
+        }
+
+        // 生成唯一文件名，避免重名
+        String uniqueFileName = UUID.randomUUID().toString().substring(0, 8) + "_" + originalFileName;
+        Path targetPath = uploadDir.resolve(uniqueFileName);
+
+        // 保存文件
+        Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
+        log.info("文件已保存: {}", targetPath);
+
+        // 创建文档实体
+        Document document = new Document();
+        document.setFileName(originalFileName);
+        document.setFileType(detectFileType(originalFileName));
+        document.setFileSize(file.getSize());
+        document.setFilePath(targetPath.toString());
+        document.setPageCount(0);
+        document.setExtractStatus(ExtractionStatus.PENDING.name());
+        document.setCreatedAt(LocalDateTime.now());
+        document.setUpdatedAt(LocalDateTime.now());
+
+        // 保存到数据库
+        document = documentRepository.save(document);
+        log.info("文档已保存到数据库, ID: {}", document.getId());
+
+        return document;
+    }
+
+    /**
+     * 解析文档（提取文本）
+     *
+     * @param documentId 文档ID
+     * @return 解析结果
+     */
+    public DocumentParserService.ParseResult parseDocument(Long documentId) {
+        Optional<Document> docOpt = documentRepository.findById(documentId);
+        if (docOpt.isEmpty()) {
+            log.error("文档不存在: {}", documentId);
+            return DocumentParserService.ParseResult.failed("文档不存在");
+        }
+
+        Document document = docOpt.get();
+        log.info("开始解析文档: {} (ID: {})", document.getFileName(), documentId);
+
+        // 更新状态为处理中
+        document.setExtractStatus(ExtractionStatus.PROCESSING.name());
+        document.setUpdatedAt(LocalDateTime.now());
+        documentRepository.save(document);
+
+        // 解析文档
+        File file = new File(document.getFilePath());
+        DocumentParserService.ParseResult parseResult = documentParserService.parse(file);
+
+        // 更新文档信息
+        document.setPageCount(parseResult.getPageCount());
+
+        // 自动识别文档类型
+        if (parseResult.isSuccess() && parseResult.getText() != null && !parseResult.getText().isEmpty()) {
+            DocumentCategory category = DocumentCategory.detectFromText(parseResult.getText());
+            document.setDocCategory(category.name());
+            log.info("自动识别文档类型: {}", category.getDescription());
+        }
+
+        document.setExtractStatus(ExtractionStatus.PENDING.name()); // 解析完成，等待信息抽取
+        document.setUpdatedAt(LocalDateTime.now());
+        documentRepository.save(document);
+
+        return parseResult;
+    }
+
+    /**
+     * 获取文档列表（分页）
+     */
+    public Page<Document> list(int page, int size, String extractStatus, String docCategory) {
+        Pageable pageable = PageRequest.of(page, size);
+        return documentRepository.findByConditions(extractStatus, docCategory, pageable);
+    }
+
+    /**
+     * 获取文档详情
+     */
+    public Optional<Document> getById(Long id) {
+        return documentRepository.findById(id);
+    }
+
+    /**
+     * 删除文档
+     */
+    public boolean delete(Long id) {
+        Optional<Document> docOpt = documentRepository.findById(id);
+        if (docOpt.isEmpty()) {
+            return false;
+        }
+
+        Document document = docOpt.get();
+
+        // 删除文件
+        try {
+            Files.deleteIfExists(Path.of(document.getFilePath()));
+            log.info("已删除文件: {}", document.getFilePath());
+        } catch (IOException e) {
+            log.warn("删除文件失败: {}", e.getMessage());
+        }
+
+        // 删除数据库记录（级联删除抽取历史和评估结果）
+        documentRepository.delete(document);
+        log.info("已删除文档记录: {}", id);
+
+        return true;
+    }
+
+    /**
+     * 获取所有文档
+     */
+    public List<Document> getAll() {
+        return documentRepository.findAll();
+    }
+
+    /**
+     * 按状态获取文档
+     */
+    public List<Document> getByStatus(String status) {
+        return documentRepository.findByExtractStatus(status);
+    }
+
+    /**
+     * 更新文档抽取状态
+     */
+    public Document updateStatus(Long id, ExtractionStatus status) {
+        Optional<Document> docOpt = documentRepository.findById(id);
+        if (docOpt.isEmpty()) {
+            return null;
+        }
+        Document document = docOpt.get();
+        document.setExtractStatus(status.name());
+        document.setUpdatedAt(LocalDateTime.now());
+        return documentRepository.save(document);
+    }
+
+    /**
+     * 检测文件类型
+     */
+    private String detectFileType(String fileName) {
+        String lower = fileName.toLowerCase();
+        if (lower.endsWith(".pdf")) return "PDF";
+        if (lower.endsWith(".doc") || lower.endsWith(".docx")) return "WORD";
+        if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
+                lower.endsWith(".png") || lower.endsWith(".bmp") ||
+                lower.endsWith(".tiff") || lower.endsWith(".tif")) return "IMAGE";
+        if (lower.endsWith(".txt") || lower.endsWith(".md")) return "TEXT";
+        return "UNKNOWN";
+    }
+}

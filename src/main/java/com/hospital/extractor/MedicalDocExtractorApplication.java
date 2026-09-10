@@ -14,7 +14,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
  * 4. 结果存储（MySQL）
  * 5. 抽取准确率评估（与Ground Truth对比）
  *
- * @author medical-doc-extractor
+ * @author boz
  */
 @SpringBootApplication
 @EnableAsync

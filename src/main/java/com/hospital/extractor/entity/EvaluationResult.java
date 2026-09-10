@@ -5,6 +5,7 @@ import lombok.Data;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -43,31 +44,31 @@ public class EvaluationResult {
 
     /** 字段召回率 */
     @Column(name = "field_recall", precision = 5, scale = 4)
-    private Double fieldRecall;
+    private BigDecimal fieldRecall;
 
     /** 字段精确率 */
     @Column(name = "field_precision", precision = 5, scale = 4)
-    private Double fieldPrecision;
+    private BigDecimal fieldPrecision;
 
     /** F1值 */
     @Column(name = "f1_score", precision = 5, scale = 4)
-    private Double f1Score;
+    private BigDecimal f1Score;
 
     /** 数值准确率 */
     @Column(name = "numeric_accuracy", precision = 5, scale = 4)
-    private Double numericAccuracy;
+    private BigDecimal numericAccuracy;
 
     /** 异常识别准确率 */
     @Column(name = "abnormal_accuracy", precision = 5, scale = 4)
-    private Double abnormalAccuracy;
+    private BigDecimal abnormalAccuracy;
 
     /** 诊断匹配率 */
     @Column(name = "diagnosis_match_rate", precision = 5, scale = 4)
-    private Double diagnosisMatchRate;
+    private BigDecimal diagnosisMatchRate;
 
     /** 用药匹配率 */
     @Column(name = "medication_match_rate", precision = 5, scale = 4)
-    private Double medicationMatchRate;
+    private BigDecimal medicationMatchRate;
 
     /** 总字段数 */
     @Column(name = "total_fields")
