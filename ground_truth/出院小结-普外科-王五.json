@@ -1,0 +1,68 @@
+{
+  "document_type": "出院小结",
+  "patient_info": {
+    "name": "王五",
+    "gender": "男",
+    "age": 45,
+    "ethnicity": "汉",
+    "hospitalization_no": "GL202405100234",
+    "department": "普通外科",
+    "bed_no": "15",
+    "admission_date": "2024-05-10",
+    "discharge_date": "2024-05-20",
+    "hospital_days": 10
+  },
+  "chief_complaint": "反复右上腹疼痛1年，再发加重2天",
+  "admission_diagnosis": [
+    "急性结石性胆囊炎",
+    "胆囊多发结石"
+  ],
+  "discharge_diagnosis": [
+    "急性结石性胆囊炎",
+    "胆囊多发结石",
+    "腹腔镜胆囊切除术后"
+  ],
+  "key_examinations": {
+    "blood_routine": {
+      "wbc": "13.5×10^9/L",
+      "neutrophil_percent": "85%",
+      "hemoglobin": "138g/L",
+      "platelet": "210×10^9/L"
+    },
+    "liver_function": {
+      "alt": "65U/L（升高）",
+      "ast": "58U/L（升高）",
+      "total_bilirubin": "18μmol/L",
+      "direct_bilirubin": "8μmol/L",
+      "albumin": "42g/L"
+    },
+    "amylase": "85U/L（正常）",
+    "crp": "58mg/L（升高）",
+    "abdominal_ultrasound": "胆囊大小约10×5cm，壁增厚毛糙，厚约0.5cm，腔内可见多个强回声团，较大约1.5cm，后方伴声影，胆总管不扩张",
+    "abdominal_ct": "胆囊结石伴胆囊炎，胆囊壁增厚，周围渗出，肝内外胆管无扩张",
+    "pathology": "慢性胆囊炎急性发作，胆囊多发胆固醇性结石"
+  },
+  "physical_exam": {
+    "temperature": "38.2℃",
+    "pulse": "92次/分",
+    "respiration": "20次/分",
+    "blood_pressure": "125/80mmHg",
+    "abdominal": "右上腹压痛（+），反跳痛（±），Murphy征（+）"
+  },
+  "procedures": [
+    {
+      "name": "腹腔镜胆囊切除术（LC）",
+      "date": "2024-05-13",
+      "anesthesia": "全麻",
+      "findings": "胆囊大小约10×5cm，壁增厚充血水肿，与大网膜轻度粘连，胆囊三角解剖清晰，胆总管不扩张",
+      "blood_loss": "约20ml",
+      "transfusion": "未输血"
+    }
+  ],
+  "discharge_medications": [
+    {"name": "熊去氧胆酸胶囊", "dosage": "250mg", "frequency": "tid", "duration": "1个月，预防胆管结石"},
+    {"name": "复方消化酶胶囊", "dosage": "1粒", "frequency": "tid", "duration": "帮助消化"}
+  ],
+  "wound_healing": "II/甲",
+  "follow_up": "术后1个月门诊复查，每年复查腹部B超"
+}

@@ -1,0 +1,66 @@
+{
+  "document_type": "出院小结",
+  "patient_info": {
+    "name": "张三",
+    "gender": "男",
+    "age": 62,
+    "ethnicity": "汉",
+    "hospitalization_no": "202403150089",
+    "department": "心血管内科",
+    "bed_no": "12",
+    "admission_date": "2024-03-15",
+    "discharge_date": "2024-03-28",
+    "hospital_days": 13
+  },
+  "admission_diagnosis": [
+    "冠状动脉粥样硬化性心脏病",
+    "不稳定型心绞痛",
+    "心功能II级（NYHA分级）",
+    "高血压病2级（很高危）",
+    "2型糖尿病"
+  ],
+  "discharge_diagnosis": [
+    "冠状动脉粥样硬化性心脏病",
+    "不稳定型心绞痛",
+    "冠脉支架植入术后（LAD近段1枚）",
+    "心功能II级（NYHA分级）",
+    "高血压病2级（很高危）",
+    "2型糖尿病",
+    "高脂血症"
+  ],
+  "key_examinations": {
+    "ecg": "窦性心律，V4-V6导联ST段压低0.1-0.2mV，T波倒置",
+    "cardiac_enzymes": {
+      "ck_mb": "18U/L（正常）",
+      "troponin_i": "0.03ng/ml（正常）"
+    },
+    "blood_lipids": {
+      "total_cholesterol": "5.8mmol/L",
+      "triglyceride": "2.1mmol/L",
+      "ldl_c": "3.6mmol/L",
+      "hdl_c": "0.9mmol/L"
+    },
+    "hba1c": "7.2%",
+    "echocardiography": "左房增大，左室壁节段性运动异常，左室射血分数55%",
+    "coronary_cta": "左前降支近段狭窄75%，左回旋支中段狭窄50%，右冠状动脉近段狭窄60%"
+  },
+  "procedures": [
+    {
+      "name": "冠脉造影+PCI术",
+      "date": "2024-03-20",
+      "description": "左前降支近段植入药物洗脱支架1枚"
+    }
+  ],
+  "discharge_medications": [
+    {"name": "阿司匹林肠溶片", "dosage": "100mg", "frequency": "qd", "duration": "长期"},
+    {"name": "氯吡格雷", "dosage": "75mg", "frequency": "qd", "duration": "至少12个月"},
+    {"name": "阿托伐他汀钙片", "dosage": "40mg", "frequency": "qn", "duration": "长期"},
+    {"name": "美托洛尔缓释片", "dosage": "47.5mg", "frequency": "qd", "duration": ""},
+    {"name": "单硝酸异山梨酯缓释片", "dosage": "60mg", "frequency": "qd", "duration": ""},
+    {"name": "氨氯地平", "dosage": "5mg", "frequency": "qd", "duration": ""},
+    {"name": "缬沙坦", "dosage": "80mg", "frequency": "qd", "duration": ""},
+    {"name": "二甲双胍", "dosage": "0.5g", "frequency": "tid", "duration": ""},
+    {"name": "格列美脲", "dosage": "2mg", "frequency": "qd", "duration": ""}
+  ],
+  "follow_up": "术后1个月、3个月、6个月门诊随访，1年后复查冠脉造影"
+}

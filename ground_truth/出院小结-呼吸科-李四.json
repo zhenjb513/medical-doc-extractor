@@ -1,0 +1,71 @@
+{
+  "document_type": "出院小结",
+  "patient_info": {
+    "name": "李四",
+    "gender": "男",
+    "age": 58,
+    "ethnicity": "汉",
+    "hospitalization_no": "ZY202404200156",
+    "department": "呼吸与危重症医学科",
+    "bed_no": "08",
+    "admission_date": "2024-04-20",
+    "discharge_date": "2024-05-06",
+    "hospital_days": 16
+  },
+  "chief_complaint": "反复咳嗽咳痰10年，加重伴气促3天",
+  "admission_diagnosis": [
+    "慢性阻塞性肺疾病急性加重期",
+    "II型呼吸衰竭",
+    "慢性肺源性心脏病（代偿期）",
+    "社区获得性肺炎"
+  ],
+  "discharge_diagnosis": [
+    "慢性阻塞性肺疾病急性加重期",
+    "II型呼吸衰竭（已纠正）",
+    "慢性肺源性心脏病（代偿期）",
+    "社区获得性肺炎（肺炎克雷伯菌）"
+  ],
+  "key_examinations": {
+    "blood_routine": {
+      "wbc": "11.2×10^9/L",
+      "neutrophil_percent": "82%",
+      "hemoglobin": "145g/L",
+      "platelet": "220×10^9/L"
+    },
+    "crp": "45mg/L（升高）",
+    "pct": "0.35ng/ml（轻度升高）",
+    "blood_gas": {
+      "ph": "7.38",
+      "pao2": "62mmHg",
+      "paco2": "48mmHg",
+      "hco3": "26mmol/L"
+    },
+    "pulmonary_function": "FEV1/FVC 55%，FEV1占预计值48%（重度阻塞性通气功能障碍）",
+    "chest_ct": "慢性支气管炎、肺气肿表现，双肺散在炎症，以双下肺为主",
+    "ecg": "窦性心律，肺型P波，电轴右偏",
+    "sputum_culture": "肺炎克雷伯菌（对头孢曲松、左氧氟沙星敏感）"
+  },
+  "treatments": [
+    {"type": "抗感染", "detail": "头孢曲松2g qd ivgtt + 左氧氟沙星0.5g qd ivgtt，后改为头孢曲松单药，疗程10天"},
+    {"type": "支气管扩张", "detail": "沙丁胺醇雾化吸入 q6h + 异丙托溴铵雾化吸入 q6h + 茶碱缓释片0.2g bid"},
+    {"type": "糖皮质激素", "detail": "甲泼尼龙40mg qd ivgtt，3天后改为泼尼松30mg qd口服，逐渐减量"},
+    {"type": "祛痰", "detail": "氨溴索30mg tid + N-乙酰半胱氨酸0.6g bid"},
+    {"type": "氧疗", "detail": "低流量吸氧2L/min，维持SpO2 90-92%"},
+    {"type": "无创通气", "detail": "入院第2-5天予BiPAP无创通气，IPAP 15cmH2O，EPAP 5cmH2O"}
+  ],
+  "discharge_medications": [
+    {"name": "沙美特罗替卡松粉吸入剂", "dosage": "1吸", "frequency": "bid", "duration": "长期"},
+    {"name": "噻托溴铵粉吸入剂", "dosage": "1吸", "frequency": "qd", "duration": "长期"},
+    {"name": "泼尼松", "dosage": "10mg", "frequency": "qd", "duration": "1周后停药"},
+    {"name": "茶碱缓释片", "dosage": "0.2g", "frequency": "bid", "duration": ""},
+    {"name": "氨溴索", "dosage": "30mg", "frequency": "tid", "duration": ""},
+    {"name": "钙尔奇D", "dosage": "1片", "frequency": "qd", "duration": "预防激素骨质疏松"}
+  ],
+  "special_instructions": [
+    "戒烟（最重要）",
+    "长期家庭氧疗：每日吸氧≥15小时，流量1-2L/min",
+    "肺康复训练：缩唇呼吸、腹式呼吸，每日2次，每次15分钟",
+    "接种流感疫苗、肺炎链球菌疫苗"
+  ],
+  "follow_up": "1个月后门诊复查肺功能、胸部CT"
+}
