@@ -1,0 +1,214 @@
+package com.hospital.extractor.controller;
+
+import com.hospital.extractor.dto.ApiResponse;
+import com.hospital.extractor.entity.Document;
+import com.hospital.extractor.entity.ExtractionHistory;
+import com.hospital.extractor.repository.ExtractionHistoryRepository;
+import com.hospital.extractor.service.DocumentService;
+import com.hospital.extractor.service.ExtractionService;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * 信息抽取控制器
+ * 提供触发抽取、获取结果、抽取历史等API接口
+ */
+@Slf4j
+@RestController
+@RequestMapping("/api/extraction")
+public class ExtractionController {
+
+    @Autowired
+    private ExtractionService extractionService;
+
+    @Autowired
+    private DocumentService documentService;
+
+    @Autowired
+    private ExtractionHistoryRepository extractionHistoryRepository;
+
+    /**
+     * 触发信息抽取
+     * POST /api/extraction/{documentId}/extract
+     */
+    @PostMapping("/{documentId}/extract")
+    public ApiResponse<Map<String, Object>> extract(@PathVariable Long documentId) {
+        log.info("触发信息抽取, 文档ID: {}", documentId);
+
+        // 检查文档是否存在
+        Optional<Document> docOpt = documentService.getById(documentId);
+        if (docOpt.isEmpty()) {
+            return ApiResponse.error(404, "文档不存在");
+        }
+
+        // 检查文档是否正在处理
+        Document document = docOpt.get();
+        if ("PROCESSING".equals(document.getExtractStatus())) {
+            return ApiResponse.error(409, "文档正在处理中，请稍后再试");
+        }
+
+        // 执行抽取
+        ExtractionService.ExtractionResult result = extractionService.extract(documentId);
+
+        if (result.isSuccess()) {
+            Map<String, Object> response = new HashMap<>();
+            response.put("success", true);
+            response.put("durationMs", result.getDurationMs());
+            response.put("retryCount", result.getRetryCount());
+            response.put("result", result.getResult());
+            return ApiResponse.success("抽取成功", response);
+        } else {
+            return ApiResponse.error("抽取失败: " + result.getErrorMessage());
+        }
+    }
+
+    /**
+     * 获取抽取结果
+     * GET /api/extraction/{documentId}/result
+     */
+    @GetMapping("/{documentId}/result")
+    public ApiResponse<Map<String, Object>> getResult(@PathVariable Long documentId) {
+        log.info("获取抽取结果, 文档ID: {}", documentId);
+
+        Optional<Document> docOpt = documentService.getById(documentId);
+        if (docOpt.isEmpty()) {
+            return ApiResponse.error(404, "文档不存在");
+        }
+
+        Document document = docOpt.get();
+        Map<String, Object> result = new HashMap<>();
+        result.put("documentId", document.getId());
+        result.put("fileName", document.getFileName());
+        result.put("docCategory", document.getDocCategory());
+        result.put("extractStatus", document.getExtractStatus());
+        result.put("confidenceScore", document.getConfidenceScore());
+        result.put("errorMessage", document.getErrorMessage());
+        result.put("extractResult", document.getExtractResult());
+
+        return ApiResponse.success(result);
+    }
+
+    /**
+     * 获取抽取历史
+     * GET /api/extraction/{documentId}/history
+     */
+    @GetMapping("/{documentId}/history")
+    public ApiResponse<List<Map<String, Object>>> getHistory(@PathVariable Long documentId) {
+        log.info("获取抽取历史, 文档ID: {}", documentId);
+
+        List<ExtractionHistory> histories = extractionHistoryRepository
+                .findByDocumentIdOrderByCreatedAtDesc(documentId);
+
+        // 转换为简化的Map（不返回完整的文本和Prompt，避免过大）
+        List<Map<String, Object>> historyList = histories.stream().map(h -> {
+            Map<String, Object> item = new HashMap<>();
+            item.put("id", h.getId());
+            item.put("documentId", h.getDocumentId());
+            item.put("success", h.getSuccess());
+            item.put("durationMs", h.getDurationMs());
+            item.put("retryCount", h.getRetryCount());
+            item.put("errorMessage", h.getErrorMessage());
+            item.put("createdAt", h.getCreatedAt());
+            // 文本预览（前200字符）
+            if (h.getOriginalText() != null && h.getOriginalText().length() > 200) {
+                item.put("originalTextPreview", h.getOriginalText().substring(0, 200) + "...");
+            } else {
+                item.put("originalTextPreview", h.getOriginalText());
+            }
+            // 模型输出预览（前200字符）
+            if (h.getModelOutput() != null && h.getModelOutput().length() > 200) {
+                item.put("modelOutputPreview", h.getModelOutput().substring(0, 200) + "...");
+            } else {
+                item.put("modelOutputPreview", h.getModelOutput());
+            }
+            // 抽取结果（完整返回，因为是结构化JSON）
+            item.put("extractResult", h.getExtractResult());
+            return item;
+        }).toList();
+
+        return ApiResponse.success(historyList);
+    }
+
+    /**
+     * 批量抽取
+     * POST /api/extraction/batch
+     * Body: {"documentIds": [1, 2, 3]}
+     */
+    @PostMapping("/batch")
+    public ApiResponse<Map<String, Object>> batchExtract(@RequestBody Map<String, List<Long>> request) {
+        List<Long> documentIds = request.get("documentIds");
+        if (documentIds == null || documentIds.isEmpty()) {
+            return ApiResponse.error("文档ID列表不能为空");
+        }
+
+        log.info("批量抽取, 文档数量: {}", documentIds.size());
+
+        int successCount = 0;
+        int failedCount = 0;
+        List<Map<String, Object>> results = new java.util.ArrayList<>();
+
+        for (Long documentId : documentIds) {
+            try {
+                ExtractionService.ExtractionResult result = extractionService.extract(documentId);
+                Map<String, Object> item = new HashMap<>();
+                item.put("documentId", documentId);
+                item.put("success", result.isSuccess());
+                item.put("durationMs", result.getDurationMs());
+                item.put("retryCount", result.getRetryCount());
+                item.put("errorMessage", result.getErrorMessage());
+                results.add(item);
+
+                if (result.isSuccess()) {
+                    successCount++;
+                } else {
+                    failedCount++;
+                }
+            } catch (Exception e) {
+                log.error("批量抽取异常, 文档ID: {}, 错误: {}", documentId, e.getMessage());
+                Map<String, Object> item = new HashMap<>();
+                item.put("documentId", documentId);
+                item.put("success", false);
+                item.put("errorMessage", e.getMessage());
+                results.add(item);
+                failedCount++;
+            }
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("totalCount", documentIds.size());
+        response.put("successCount", successCount);
+        response.put("failedCount", failedCount);
+        response.put("results", results);
+
+        return ApiResponse.success("批量抽取完成", response);
+    }
+
+    /**
+     * 获取抽取状态
+     * GET /api/extraction/{documentId}/status
+     */
+    @GetMapping("/{documentId}/status")
+    public ApiResponse<Map<String, Object>> getStatus(@PathVariable Long documentId) {
+        Optional<Document> docOpt = documentService.getById(documentId);
+        if (docOpt.isEmpty()) {
+            return ApiResponse.error(404, "文档不存在");
+        }
+
+        Document document = docOpt.get();
+        Map<String, Object> status = new HashMap<>();
+        status.put("documentId", document.getId());
+        status.put("fileName", document.getFileName());
+        status.put("extractStatus", document.getExtractStatus());
+        status.put("confidenceScore", document.getConfidenceScore());
+        status.put("errorMessage", document.getErrorMessage());
+        status.put("updatedAt", document.getUpdatedAt());
+
+        return ApiResponse.success(status);
+    }
+}
