@@ -1,0 +1,65 @@
+{
+  "document_type": "手术记录",
+  "patient_info": {
+    "name": "王五",
+    "gender": "男",
+    "age": 48,
+    "ethnicity": "汉",
+    "hospitalization_no": "202404200156",
+    "department": "普外科",
+    "bed_no": "18"
+  },
+  "preoperative_diagnosis": [
+    "胆囊结石伴慢性胆囊炎",
+    "高血压病1级"
+  ],
+  "postoperative_diagnosis": [
+    "胆囊结石伴慢性胆囊炎",
+    "高血压病1级"
+  ],
+  "surgery_name": "腹腔镜胆囊切除术（LC）",
+  "surgery_date": "2024-04-22",
+  "surgery_duration": "85分钟",
+  "anesthesia": "全身麻醉",
+  "surgeon": "刘主任",
+  "assistants": ["陈医生", "孙医生"],
+  "anesthesiologist": "赵麻醉",
+  "nurse": "李护士",
+  "surgery_process": [
+    "建立CO2气腹，压力维持在12-14mmHg",
+    "脐下缘作10mm切口，置入腹腔镜探查",
+    "剑突下作10mm切口置入主操作Trocar",
+    "右锁骨中线肋缘下及右腋前线肋缘下分别作5mm切口置入辅助Trocar",
+    "分离胆囊周围粘连，显露胆囊三角",
+    "夹闭胆囊管近端2枚、远端1枚，离断胆囊管",
+    "夹闭胆囊动脉近端2枚后离断",
+    "电凝钩沿胆囊床逆行剥离胆囊",
+    "完整切除胆囊，胆囊床彻底止血",
+    "经剑突下切口取出胆囊，剖开见多枚胆固醇结石"
+  ],
+  "intraoperative_findings": {
+    "ascites": "腹腔内无明显腹水",
+    "liver": "肝脏表面光滑",
+    "gallbladder": "胆囊大小约8×4cm，壁增厚，与周围组织轻度粘连",
+    "gallstones": "胆囊内多枚胆固醇结石，最大约1.5cm",
+    "common_bile_duct": "胆总管无扩张，直径约0.6cm",
+    "triangle": "胆囊三角解剖清晰，无变异"
+  },
+  "intraoperative_medications": {
+    "induction": "丙泊酚120mg、舒芬太尼25μg、罗库溴铵50mg",
+    "maintenance": "丙泊酚4-6mg/kg/h、瑞芬太尼0.1-0.2μg/kg/min",
+    "fluid": "乳酸林格液1000ml",
+    "antibiotic": "头孢呋辛钠1.5g（术前30分钟静滴）"
+  },
+  "blood_loss": "约20ml",
+  "blood_transfusion": "未输血",
+  "postoperative_notes": [
+    "术后6小时可进流质饮食，逐渐过渡到半流质、普食",
+    "术后24小时内监测生命体征，观察腹部体征及切口情况",
+    "注意观察有无胆漏、出血等并发症",
+    "术后第1天可下床活动",
+    "术后3-5天如无异常可出院",
+    "术后1周门诊拆线",
+    "病理结果回报后门诊随访"
+  ]
+}

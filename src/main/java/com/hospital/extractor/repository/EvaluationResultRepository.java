@@ -17,7 +17,7 @@ public interface EvaluationResultRepository extends JpaRepository<EvaluationResu
     /**
      * 按批次ID查询评估结果
      */
-    List<EvaluationResult> findByEvalBatchIdOrderByCreatedAtAsc(String evalBatchId);
+    List<EvaluationResult> findByEvalBatchIdOrderByCreatedAtDesc(String evalBatchId);
 
     /**
      * 按文档ID查询评估结果

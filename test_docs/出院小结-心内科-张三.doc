@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>出院小结-心内科-张三</title>
+<style>
+body { font-family: "SimSun", "宋体", serif; margin: 40px; line-height: 1.8; color: #000; }
+.header { text-align: center; margin-bottom: 20px; }
+.hospital { font-size: 18px; font-weight: bold; margin-bottom: 5px; }
+.title { font-size: 22px; font-weight: bold; letter-spacing: 8px; margin-bottom: 15px; }
+.info-table { width: 100%; border-collapse: collapse; margin-bottom: 15px; font-size: 14px; }
+.info-table td { padding: 4px 8px; border: 1px solid #333; }
+.section-title { font-size: 15px; font-weight: bold; margin-top: 15px; margin-bottom: 8px; border-left: 4px solid #333; padding-left: 8px; }
+.content { font-size: 14px; text-indent: 2em; margin-bottom: 10px; }
+.content p { margin: 5px 0; }
+.diagnosis-list { margin: 5px 0; padding-left: 2em; }
+.diagnosis-list li { margin: 3px 0; }
+.med-list { margin: 5px 0; padding-left: 2em; }
+.med-list li { margin: 3px 0; }
+.signature { text-align: right; margin-top: 30px; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="header">
+<div class="hospital">南京市第一医院</div>
+<div class="title">出 院 小 结</div>
+</div>
+
+<table class="info-table">
+<tr>
+<td>姓名：张三</td><td>性别：男</td><td>年龄：62岁</td><td>民族：汉</td>
+</tr>
+<tr>
+<td>住院号：202403150089</td><td>科室：心血管内科</td><td>床号：12</td><td></td>
+</tr>
+<tr>
+<td>入院日期：2024-03-15</td><td>出院日期：2024-03-28</td><td>住院天数：13天</td><td></td>
+</tr>
+</table>
+
+<div class="section-title">入院情况</div>
+<div class="content">
+<p>患者因"反复胸闷胸痛3月，加重1周"入院。患者3月前无明显诱因出现胸闷胸痛，位于心前区，呈压榨样，持续约3-5分钟，休息后可缓解，未予重视。1周前上述症状加重，发作频繁，每日2-3次，持续时间延长至10分钟，伴出汗，含服硝酸甘油后可缓解。既往有高血压病史10年，最高血压160/100mmHg，规律服用氨氯地平5mg qd，血压控制尚可。糖尿病病史5年，规律服用二甲双胍0.5g tid，血糖控制一般。吸烟史30年，20支/日，未戒烟。饮酒史20年，每日白酒2两。</p>
+</div>
+
+<div class="section-title">入院诊断</div>
+<ol class="diagnosis-list">
+<li>冠状动脉粥样硬化性心脏病
+<ul><li>不稳定型心绞痛</li><li>心功能II级（NYHA分级）</li></ul>
+</li>
+<li>高血压病2级（很高危）</li>
+<li>2型糖尿病</li>
+</ol>
+
+<div class="section-title">诊疗经过</div>
+<div class="content">
+<p>入院后完善相关检查：</p>
+<p>• 心电图：窦性心律，V4-V6导联ST段压低0.1-0.2mV，T波倒置</p>
+<p>• 心肌酶谱：CK-MB 18U/L（正常），肌钙蛋白I 0.03ng/ml（正常）</p>
+<p>• 血脂：总胆固醇5.8mmol/L，甘油三酯2.1mmol/L，低密度脂蛋白胆固醇3.6mmol/L，高密度脂蛋白胆固醇0.9mmol/L</p>
+<p>• 糖化血红蛋白：7.2%</p>
+<p>• 心脏超声：左房增大，左室壁节段性运动异常，左室射血分数55%</p>
+<p>• 冠脉CTA：左前降支近段狭窄75%，左回旋支中段狭窄50%，右冠状动脉近段狭窄60%</p>
+</div>
+<div class="content">
+<p>治疗：</p>
+<ul class="med-list">
+<li>抗血小板：阿司匹林肠溶片100mg qd + 氯吡格雷75mg qd</li>
+<li>调脂稳定斑块：阿托伐他汀钙片40mg qn</li>
+<li>抗心肌缺血：美托洛尔缓释片47.5mg qd + 单硝酸异山梨酯缓释片60mg qd</li>
+<li>降压：氨氯地平5mg qd + 缬沙坦80mg qd</li>
+<li>降糖：二甲双胍0.5g tid + 格列美脲2mg qd</li>
+<li>改善心肌代谢：曲美他嗪20mg tid</li>
+</ul>
+</div>
+<div class="content">
+<p>于2024-03-20行冠脉造影+PCI术，左前降支近段植入药物洗脱支架1枚，手术顺利，术后无并发症。术后继续双联抗血小板、调脂、抗心肌缺血等治疗，患者胸闷胸痛症状明显缓解，病情稳定。</p>
+</div>
+
+<div class="section-title">出院诊断</div>
+<ol class="diagnosis-list">
+<li>冠状动脉粥样硬化性心脏病
+<ul><li>不稳定型心绞痛</li><li>冠脉支架植入术后（LAD近段1枚）</li><li>心功能II级（NYHA分级）</li></ul>
+</li>
+<li>高血压病2级（很高危）</li>
+<li>2型糖尿病</li>
+<li>高脂血症</li>
+</ol>
+
+<div class="section-title">出院情况</div>
+<div class="content">
+<p>患者无胸闷胸痛，无呼吸困难，精神食欲睡眠可，大小便正常。查体：血压130/80mmHg，心率68次/分，律齐，各瓣膜听诊区未闻及病理性杂音。双肺呼吸音清，未闻及干湿啰音。腹软，无压痛，肝脾肋下未触及。双下肢无水肿。</p>
+</div>
+
+<div class="section-title">出院医嘱</div>
+<ol class="med-list">
+<li>低盐低脂糖尿病饮食，戒烟限酒，避免劳累及情绪激动</li>
+<li>规律服药，不可自行停药：
+<ul>
+<li>阿司匹林肠溶片100mg qd（长期）</li>
+<li>氯吡格雷75mg qd（至少12个月）</li>
+<li>阿托伐他汀钙片40mg qn（长期）</li>
+<li>美托洛尔缓释片47.5mg qd</li>
+<li>单硝酸异山梨酯缓释片60mg qd</li>
+<li>氨氯地平5mg qd</li>
+<li>缬沙坦80mg qd</li>
+<li>二甲双胍0.5g tid</li>
+<li>格列美脲2mg qd</li>
+</ul>
+</li>
+<li>监测血压、血糖，定期复查血脂、肝肾功能、心电图</li>
+<li>术后1个月、3个月、6个月门诊随访，1年后复查冠脉造影</li>
+<li>如出现胸闷胸痛加重、呼吸困难、黑矇等不适，立即就诊</li>
+<li>适当运动，建议步行锻炼，每次30分钟，每周5次</li>
+</ol>
+
+<div class="signature">
+医师签名：陈医生　　　2024-03-28
+</div>
+</body>
+</html>

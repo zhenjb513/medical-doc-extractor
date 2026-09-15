@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>医疗文档智能结构化抽取系统</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #F5F7FA; color: #263238; font-size: 14px; }
+
+/* 导航栏 */
+.navbar { background: linear-gradient(135deg, #1976D2, #1565C0); color: white; padding: 0 24px; height: 60px; display: flex; align-items: center; justify-content: space-between; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+.navbar .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; }
+.navbar .brand .icon { font-size: 24px; }
+.tabs { display: flex; gap: 4px; }
+.tab { padding: 8px 20px; border-radius: 6px; cursor: pointer; transition: all 0.2s; font-size: 14px; }
+.tab:hover { background: rgba(255,255,255,0.15); }
+.tab.active { background: rgba(255,255,255,0.25); font-weight: 600; }
+
+/* 主内容区 */
+.main { max-width: 1280px; margin: 24px auto; padding: 0 24px; }
+.page { display: none; }
+.page.active { display: block; }
+
+/* 卡片 */
+.card { background: white; border-radius: 10px; padding: 20px; margin-bottom: 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.card-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #ECEFF1; display: flex; align-items: center; gap: 8px; }
+
+/* 上传区 */
+.upload-area { border: 2px dashed #BBDEFB; border-radius: 10px; padding: 40px; text-align: center; cursor: pointer; transition: all 0.2s; background: #FAFCFF; }
+.upload-area:hover, .upload-area.dragover { border-color: #1976D2; background: #E3F2FD; }
+.upload-area .icon { font-size: 48px; margin-bottom: 12px; }
+.upload-area .text { font-size: 16px; color: #1976D2; font-weight: 500; }
+.upload-area .hint { font-size: 13px; color: #78909C; margin-top: 8px; }
+
+/* 统计卡片 */
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.stat-card { background: white; border-radius: 10px; padding: 16px 20px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid #1976D2; }
+.stat-card.success { border-left-color: #4CAF50; }
+.stat-card.warning { border-left-color: #FF9800; }
+.stat-card.danger { border-left-color: #F44336; }
+.stat-card .label { font-size: 13px; color: #78909C; }
+.stat-card .value { font-size: 28px; font-weight: 700; margin-top: 4px; color: #263238; }
+
+/* 表格 */
+table { width: 100%; border-collapse: collapse; }
+th { background: #F5F7FA; padding: 10px 12px; text-align: left; font-weight: 600; font-size: 13px; color: #546E7A; border-bottom: 2px solid #ECEFF1; }
+td { padding: 10px 12px; border-bottom: 1px solid #ECEFF1; font-size: 13px; }
+tr:hover td { background: #FAFCFF; }
+
+/* 标签 */
+.badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+.badge.pdf { background: #FFEBEE; color: #C62828; }
+.badge.word { background: #E3F2FD; color: #1565C0; }
+.badge.image { background: #E8F5E9; color: #2E7D32; }
+.badge.pending { background: #FFF3E0; color: #E65100; }
+.badge.processing { background: #E3F2FD; color: #1565C0; }
+.badge.completed { background: #E8F5E9; color: #2E7D32; }
+.badge.failed { background: #FFEBEE; color: #C62828; }
+
+/* 按钮 */
+.btn { padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer; font-size: 13px; font-weight: 500; transition: all 0.2s; }
+.btn-primary { background: #1976D2; color: white; }
+.btn-primary:hover { background: #1565C0; }
+.btn-success { background: #4CAF50; color: white; }
+.btn-success:hover { background: #388E3C; }
+.btn-sm { padding: 5px 10px; font-size: 12px; }
+.btn:disabled { background: #B0BEC5; cursor: not-allowed; }
+
+/* 进度条 */
+.progress { width: 100%; height: 6px; background: #ECEFF1; border-radius: 3px; overflow: hidden; }
+.progress-bar { height: 100%; background: #1976D2; transition: width 0.3s; }
+
+/* 结果展示 */
+.result-json { background: #263238; color: #A5D6A7; padding: 16px; border-radius: 8px; font-family: "Consolas", "Monaco", monospace; font-size: 13px; line-height: 1.6; overflow-x: auto; max-height: 600px; overflow-y: auto; white-space: pre-wrap; word-break: break-all; }
+
+/* 指标卡片 */
+.metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 20px; }
+.metric-card { background: white; border-radius: 10px; padding: 16px; text-align: center; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+.metric-card .metric-value { font-size: 32px; font-weight: 700; color: #1976D2; }
+.metric-card .metric-label { font-size: 13px; color: #78909C; margin-top: 4px; }
+.metric-card.high .metric-value { color: #4CAF50; }
+.metric-card.mid .metric-value { color: #FF9800; }
+.metric-card.low .metric-value { color: #F44336; }
+
+/* 分组表格 */
+.group-table { width: 100%; margin-bottom: 16px; }
+.group-table th { background: #E3F2FD; }
+
+/* 操作按钮区 */
+.action-bar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+
+/* 加载提示 */
+.loading { text-align: center; padding: 40px; color: #78909C; }
+.spinner { border: 3px solid #ECEFF1; border-top: 3px solid #1976D2; border-radius: 50%; width: 36px; height: 36px; animation: spin 1s linear infinite; margin: 0 auto 12px; }
+@keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+/* 空状态 */
+.empty { text-align: center; padding: 40px; color: #B0BEC5; }
+.empty .icon { font-size: 48px; margin-bottom: 12px; }
+
+/* 结果详情 */
+.result-detail { display: grid; grid-template-columns: 250px 1fr; gap: 20px; }
+.doc-list { max-height: 600px; overflow-y: auto; }
+.doc-item { padding: 10px 12px; border-radius: 6px; cursor: pointer; margin-bottom: 4px; font-size: 13px; border: 1px solid transparent; }
+.doc-item:hover { background: #F5F7FA; }
+.doc-item.selected { background: #E3F2FD; border-color: #1976D2; }
+.doc-item .name { font-weight: 500; margin-bottom: 2px; }
+.doc-item .meta { font-size: 11px; color: #78909C; }
+
+/* 响应式 */
+@media (max-width: 768px) {
+  .stats, .metrics-grid { grid-template-columns: repeat(2, 1fr); }
+  .result-detail { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- 导航栏 -->
+<div class="navbar">
+  <div class="brand">
+    <span class="icon">🏥</span>
+    <span>医疗文档智能结构化抽取系统</span>
+  </div>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('docs')">📄 文档管理</div>
+    <div class="tab" onclick="switchTab('results')">📊 抽取结果</div>
+    <div class="tab" onclick="switchTab('eval')">📈 评估报告</div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- ========== 文档管理页 ========== -->
+  <div id="page-docs" class="page active">
+
+    <!-- 批量上传 -->
+    <div class="card">
+      <div class="card-title">📤 批量上传文档</div>
+      <div class="upload-area" id="uploadArea" onclick="document.getElementById('fileInput').click()">
+        <div class="icon">📁</div>
+        <div class="text">拖拽文件到此处，或点击选择文件</div>
+        <div class="hint">支持 PDF / Word(.doc/.docx) / 图片(.png/.jpg) 格式，可多选</div>
+      </div>
+      <input type="file" id="fileInput" multiple style="display:none"
+             accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.bmp,.tiff,.txt"
+             onchange="handleFiles(this.files)">
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="label">总文档数</div>
+        <div class="value" id="statTotal">0</div>
+      </div>
+      <div class="stat-card success">
+        <div class="label">抽取完成</div>
+        <div class="value" id="statCompleted">0</div>
+      </div>
+      <div class="stat-card warning">
+        <div class="label">待抽取</div>
+        <div class="value" id="statPending">0</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="label">抽取失败</div>
+        <div class="value" id="statFailed">0</div>
+      </div>
+    </div>
+
+    <!-- 操作栏 -->
+    <div class="card">
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="refreshDocs()">🔄 刷新列表</button>
+        <button class="btn btn-success" onclick="batchExtract()">⚡ 批量触发抽取</button>
+        <button class="btn btn-primary" onclick="goToEval()">📈 查看评估报告</button>
+      </div>
+
+      <!-- 文档列表 -->
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>文件名</th>
+            <th>格式</th>
+            <th>大小</th>
+            <th>页数</th>
+            <th>文档类型</th>
+            <th>状态</th>
+            <th>置信度</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody id="docTableBody">
+          <tr><td colspan="9" class="empty">
+            <div class="empty">
+              <div class="icon">📂</div>
+              <div>暂无文档，请先上传</div>
+            </div>
+          </td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ========== 抽取结果页 ========== -->
+  <div id="page-results" class="page">
+    <div class="card">
+      <div class="card-title">📊 抽取结果查看</div>
+      <div class="result-detail">
+        <div class="doc-list" id="resultDocList">
+          <div class="empty">
+            <div class="icon">📄</div>
+            <div>请先上传并抽取文档</div>
+          </div>
+        </div>
+        <div>
+          <div id="resultDetail">
+            <div class="empty">
+              <div class="icon">👈</div>
+              <div>从左侧选择文档查看抽取结果</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========== 评估报告页 ========== -->
+  <div id="page-eval" class="page">
+
+    <!-- 操作栏 -->
+    <div class="card">
+      <div class="action-bar">
+        <button class="btn btn-primary" onclick="runBatchEval()">🚀 执行批量评估</button>
+        <button class="btn btn-success" onclick="loadEvalSummary()">📊 刷新汇总</button>
+      </div>
+    </div>
+
+    <!-- 整体指标 -->
+    <div class="metrics-grid" id="overallMetrics">
+      <div class="metric-card"><div class="metric-value">-</div><div class="metric-label">字段召回率</div></div>
+      <div class="metric-card"><div class="metric-value">-</div><div class="metric-label">字段精确率</div></div>
+      <div class="metric-card"><div class="metric-value">-</div><div class="metric-label">F1值</div></div>
+      <div class="metric-card"><div class="metric-value">-</div><div class="metric-label">数值准确率</div></div>
+      <div class="metric-card"><div class="metric-value">-</div><div class="metric-label">异常识别率</div></div>
+      <div class="metric-card"><div class="metric-value">-</div><div class="metric-label">诊断匹配率</div></div>
+      <div class="metric-card"><div class="metric-value">-</div><div class="metric-label">用药匹配率</div></div>
+      <div class="metric-card"><div class="metric-value">-</div><div class="metric-label">样本数</div></div>
+    </div>
+
+    <!-- 按格式分组 -->
+    <div class="card">
+      <div class="card-title">📁 按文件格式分组对比</div>
+      <table class="group-table">
+        <thead>
+          <tr>
+            <th>格式</th>
+            <th>样本数</th>
+            <th>字段召回率</th>
+            <th>字段精确率</th>
+            <th>F1值</th>
+            <th>数值准确率</th>
+            <th>异常识别率</th>
+          </tr>
+        </thead>
+        <tbody id="groupByFormatBody">
+          <tr><td colspan="7" class="empty">暂无评估数据</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 按文档类型分组 -->
+    <div class="card">
+      <div class="card-title">📋 按文档类型分组对比</div>
+      <table class="group-table">
+        <thead>
+          <tr>
+            <th>文档类型</th>
+            <th>样本数</th>
+            <th>字段召回率</th>
+            <th>字段精确率</th>
+            <th>F1值</th>
+            <th>诊断匹配率</th>
+            <th>用药匹配率</th>
+          </tr>
+        </thead>
+        <tbody id="groupByTypeBody">
+          <tr><td colspan="7" class="empty">暂无评估数据</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 详细评估记录 -->
+    <div class="card">
+      <div class="card-title">📝 详细评估记录</div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>文件名</th>
+            <th>文档类型</th>
+            <th>召回率</th>
+            <th>精确率</th>
+            <th>F1值</th>
+            <th>评估时间</th>
+          </tr>
+        </thead>
+        <tbody id="evalDetailBody">
+          <tr><td colspan="7" class="empty">暂无评估数据</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ========== 全局状态 ==========
+let allDocs = [];
+let currentResultDocId = null;
+
+// ========== 标签页切换 ==========
+function switchTab(tab) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('page-' + tab).classList.add('active');
+
+  if (tab === 'docs') refreshDocs();
+  if (tab === 'results') loadResultDocList();
+  if (tab === 'eval') loadEvalSummary();
+}
+
+// ========== 上传功能 ==========
+const uploadArea = document.getElementById('uploadArea');
+uploadArea.addEventListener('dragover', e => { e.preventDefault(); uploadArea.classList.add('dragover'); });
+uploadArea.addEventListener('dragleave', () => uploadArea.classList.remove('dragover'));
+uploadArea.addEventListener('drop', e => {
+  e.preventDefault();
+  uploadArea.classList.remove('dragover');
+  handleFiles(e.dataTransfer.files);
+});
+
+async function handleFiles(files) {
+  if (!files.length) return;
+  const formData = new FormData();
+  for (let f of files) formData.append('file', f);
+
+  alert(`开始上传 ${files.length} 个文件...`);
+
+  let success = 0, failed = 0;
+  for (let f of files) {
+    const fd = new FormData();
+    fd.append('file', f);
+    try {
+      const res = await fetch('/api/document/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (data.code === 200) success++;
+      else failed++;
+    } catch (e) { failed++; }
+  }
+  alert(`上传完成：成功 ${success} 个，失败 ${failed} 个`);
+  refreshDocs();
+}
+
+// ========== 文档列表 ==========
+async function refreshDocs() {
+  try {
+    const res = await fetch('/api/document/list?page=0&size=100');
+    const data = await res.json();
+    if (data.code === 200) {
+      allDocs = data.data.content || [];
+      renderDocTable(allDocs);
+      updateStats(allDocs);
+    }
+  } catch (e) {
+    console.error('刷新文档列表失败:', e);
+  }
+}
+
+function renderDocTable(docs) {
+  const tbody = document.getElementById('docTableBody');
+  if (!docs.length) {
+    tbody.innerHTML = '<tr><td colspan="9" class="empty"><div class="empty"><div class="icon">📂</div><div>暂无文档，请先上传</div></div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = docs.map(d => {
+    const fmtBadge = getFileBadge(d.fileType);
+    const statusBadge = getStatusBadge(d.extractStatus);
+    const conf = d.confidenceScore ? (d.confidenceScore * 100).toFixed(1) + '%' : '-';
+    const sizeKB = (d.fileSize / 1024).toFixed(1) + 'KB';
+    return `<tr>
+      <td>${d.id}</td>
+      <td title="${d.fileName}">${d.fileName.length > 25 ? d.fileName.substring(0,25)+'...' : d.fileName}</td>
+      <td><span class="badge ${fmtBadge.cls}">${fmtBadge.text}</span></td>
+      <td>${sizeKB}</td>
+      <td>${d.pageCount || '-'}</td>
+      <td>${d.docCategory || '-'}</td>
+      <td><span class="badge ${statusBadge.cls}">${statusBadge.text}</span></td>
+      <td>${conf}</td>
+      <td>
+        <button class="btn btn-primary btn-sm" onclick="triggerExtract(${d.id})">抽取</button>
+        <button class="btn btn-success btn-sm" onclick="viewResult(${d.id})">结果</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+function getFileBadge(type) {
+  const map = {
+    'PDF': { cls: 'pdf', text: 'PDF' },
+    'WORD': { cls: 'word', text: 'Word' },
+    'IMAGE': { cls: 'image', text: '图片' },
+    'TEXT': { cls: 'image', text: '文本' }
+  };
+  return map[type] || { cls: 'pdf', text: type };
+}
+
+function getStatusBadge(status) {
+  const map = {
+    'PENDING': { cls: 'pending', text: '待抽取' },
+    'PROCESSING': { cls: 'processing', text: '处理中' },
+    'COMPLETED': { cls: 'completed', text: '已完成' },
+    'FAILED': { cls: 'failed', text: '失败' }
+  };
+  return map[status] || { cls: 'pending', text: status };
+}
+
+function updateStats(docs) {
+  document.getElementById('statTotal').textContent = docs.length;
+  document.getElementById('statCompleted').textContent = docs.filter(d => d.extractStatus === 'COMPLETED').length;
+  document.getElementById('statPending').textContent = docs.filter(d => d.extractStatus === 'PENDING').length;
+  document.getElementById('statFailed').textContent = docs.filter(d => d.extractStatus === 'FAILED').length;
+}
+
+// ========== 抽取功能 ==========
+async function triggerExtract(docId) {
+  try {
+    const res = await fetch(`/api/extraction/${docId}/extract`, { method: 'POST' });
+    const data = await res.json();
+    if (data.code === 200) {
+      alert('抽取成功！耗时: ' + (data.data.durationMs/1000).toFixed(1) + '秒');
+    } else {
+      alert('抽取失败: ' + data.message);
+    }
+    refreshDocs();
+  } catch (e) {
+    alert('抽取失败: ' + e.message);
+  }
+}
+
+async function batchExtract() {
+  const pendingDocs = allDocs.filter(d => d.extractStatus === 'PENDING' || d.extractStatus === 'FAILED');
+  if (!pendingDocs.length) {
+    alert('没有待抽取的文档');
+    return;
+  }
+  if (!confirm(`确定要批量抽取 ${pendingDocs.length} 份文档吗？`)) return;
+
+  const ids = pendingDocs.map(d => d.id);
+  try {
+    const res = await fetch('/api/extraction/batch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ documentIds: ids })
+    });
+    const data = await res.json();
+    if (data.code === 200) {
+      alert(`批量抽取完成：成功 ${data.data.successCount} 个，失败 ${data.data.failedCount} 个`);
+    }
+    refreshDocs();
+  } catch (e) {
+    alert('批量抽取失败: ' + e.message);
+  }
+}
+
+// ========== 抽取结果页 ==========
+async function loadResultDocList() {
+  try {
+    const res = await fetch('/api/document/list?page=0&size=100');
+    const data = await res.json();
+    if (data.code === 200) {
+      const docs = data.data.content || [];
+      const completed = docs.filter(d => d.extractStatus === 'COMPLETED');
+      const list = document.getElementById('resultDocList');
+      if (!completed.length) {
+        list.innerHTML = '<div class="empty"><div class="icon">📄</div><div>暂无已完成抽取的文档</div></div>';
+        return;
+      }
+      list.innerHTML = completed.map(d => `
+        <div class="doc-item ${currentResultDocId === d.id ? 'selected' : ''}" onclick="viewResult(${d.id})">
+          <div class="name">${d.fileName}</div>
+          <div class="meta">${d.fileType} · ${d.docCategory || '未知'} · 置信度 ${d.confidenceScore ? (d.confidenceScore*100).toFixed(1)+'%' : '-'}</div>
+        </div>
+      `).join('');
+    }
+  } catch (e) { console.error(e); }
+}
+
+async function viewResult(docId) {
+  currentResultDocId = docId;
+  loadResultDocList();
+  try {
+    const res = await fetch(`/api/extraction/${docId}/result`);
+    const data = await res.json();
+    if (data.code === 200) {
+      const r = data.data;
+      document.getElementById('resultDetail').innerHTML = `
+        <div style="margin-bottom:12px;">
+          <strong>${r.fileName}</strong><br>
+          <span class="badge ${getStatusBadge(r.extractStatus).cls}">${getStatusBadge(r.extractStatus).text}</span>
+          <span class="badge" style="background:#E3F2FD;color:#1565C0;">${r.docCategory || ''}</span>
+          <span style="margin-left:10px;color:#78909C;">置信度: ${r.confidenceScore ? (r.confidenceScore*100).toFixed(1)+'%' : '-'}</span>
+        </div>
+        <div class="result-json">${JSON.stringify(r.extractResult, null, 2)}</div>
+      `;
+    }
+  } catch (e) { console.error(e); }
+}
+
+// ========== 评估报告页 ==========
+async function runBatchEval() {
+  alert('开始批量评估，请稍候...');
+  try {
+    const res = await fetch('/api/evaluation/batch', { method: 'POST' });
+    const data = await res.json();
+    if (data.code === 200) {
+      const r = data.data;
+      alert(`评估完成！共评估 ${r.evaluatedDocuments} 份文档`);
+      renderBatchReport(r);
+    } else {
+      alert('评估失败: ' + data.message);
+    }
+  } catch (e) {
+    alert('评估失败: ' + e.message);
+  }
+}
+
+function renderBatchReport(report) {
+  // 整体指标
+  const m = report.overallMetrics;
+  setMetricValue(0, m.avgFieldRecall);
+  setMetricValue(1, m.avgFieldPrecision);
+  setMetricValue(2, m.avgF1Score);
+  setMetricValue(3, m.avgNumericAccuracy);
+  setMetricValue(4, m.avgAbnormalAccuracy);
+  setMetricValue(5, m.avgDiagnosisMatchRate);
+  setMetricValue(6, m.avgMedicationMatchRate);
+  document.querySelectorAll('.metric-card')[7].querySelector('.metric-value').textContent = m.sampleCount;
+
+  // 按格式分组
+  const fmtBody = document.getElementById('groupByFormatBody');
+  if (report.groupByFileFormat) {
+    const rows = Object.entries(report.groupByFileFormat).map(([k, v]) => `
+      <tr>
+        <td><span class="badge ${getFileBadge(k).cls}">${k}</span></td>
+        <td>${v.sampleCount}</td>
+        <td>${(v.avgFieldRecall*100).toFixed(1)}%</td>
+        <td>${(v.avgFieldPrecision*100).toFixed(1)}%</td>
+        <td>${(v.avgF1Score*100).toFixed(1)}%</td>
+        <td>${(v.avgNumericAccuracy*100).toFixed(1)}%</td>
+        <td>${(v.avgAbnormalAccuracy*100).toFixed(1)}%</td>
+      </tr>
+    `).join('');
+    fmtBody.innerHTML = rows || '<tr><td colspan="7" class="empty">暂无数据</td></tr>';
+  }
+
+  // 按类型分组
+  const typeBody = document.getElementById('groupByTypeBody');
+  if (report.groupByDocType) {
+    const rows = Object.entries(report.groupByDocType).map(([k, v]) => `
+      <tr>
+        <td>${k}</td>
+        <td>${v.sampleCount}</td>
+        <td>${(v.avgFieldRecall*100).toFixed(1)}%</td>
+        <td>${(v.avgFieldPrecision*100).toFixed(1)}%</td>
+        <td>${(v.avgF1Score*100).toFixed(1)}%</td>
+        <td>${(v.avgDiagnosisMatchRate*100).toFixed(1)}%</td>
+        <td>${(v.avgMedicationMatchRate*100).toFixed(1)}%</td>
+      </tr>
+    `).join('');
+    typeBody.innerHTML = rows || '<tr><td colspan="7" class="empty">暂无数据</td></tr>';
+  }
+
+  // 详细记录
+  const detailBody = document.getElementById('evalDetailBody');
+  if (report.details && report.details.length) {
+    detailBody.innerHTML = report.details.map(r => `
+      <tr>
+        <td>${r.id}</td>
+        <td>${r.documentName}</td>
+        <td>${r.docCategory || '-'}</td>
+        <td>${(r.fieldRecall*100).toFixed(1)}%</td>
+        <td>${(r.fieldPrecision*100).toFixed(1)}%</td>
+        <td>${(r.f1Score*100).toFixed(1)}%</td>
+        <td>${new Date(r.createdAt).toLocaleString()}</td>
+      </tr>
+    `).join('');
+  }
+}
+
+function setMetricValue(index, value) {
+  const card = document.querySelectorAll('.metric-card')[index];
+  if (card) {
+    card.querySelector('.metric-value').textContent = (value * 100).toFixed(1) + '%';
+    card.className = 'metric-card ' + (value >= 0.85 ? 'high' : value >= 0.7 ? 'mid' : 'low');
+  }
+}
+
+async function loadEvalSummary() {
+  try {
+    const res = await fetch('/api/evaluation/summary');
+    const data = await res.json();
+    if (data.code === 200 && data.data.totalEvaluations > 0) {
+      const d = data.data;
+      setMetricValue(0, d.avgFieldRecall || 0);
+      setMetricValue(1, d.avgFieldPrecision || 0);
+      setMetricValue(2, d.avgF1Score || 0);
+      setMetricValue(3, d.avgNumericAccuracy || 0);
+      setMetricValue(4, d.avgAbnormalAccuracy || 0);
+      setMetricValue(5, d.avgDiagnosisMatchRate || 0);
+      setMetricValue(6, d.avgMedicationMatchRate || 0);
+      document.querySelectorAll('.metric-card')[7].querySelector('.metric-value').textContent = d.totalEvaluations;
+    }
+  } catch (e) { console.error(e); }
+}
+
+function goToEval() {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab')[2].classList.add('active');
+  document.getElementById('page-eval').classList.add('active');
+  loadEvalSummary();
+}
+
+// 初始化
+refreshDocs();
+</script>
+
+</body>
+</html>
