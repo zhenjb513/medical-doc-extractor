@@ -56,6 +56,8 @@ springdoc:
 app:
   # 文件存储路径
   upload-path: D:/AI/medical-doc-extractor/uploads
+  # 是否在项目启动时清空数据库记录和上传文件（开发调试用，生产环境保持false）
+  reset-on-startup: false
   # OCR配置
   ocr:
     enabled: true
