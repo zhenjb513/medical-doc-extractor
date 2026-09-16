@@ -63,31 +63,14 @@ public class PromptTemplateService {
               "admission_diagnosis": ["入院诊断1", "入院诊断2"],
               "discharge_diagnosis": ["出院诊断1", "出院诊断2"],
               "key_examinations": {
-                "blood_routine": {
-                  "wbc": "白细胞值及单位",
-                  "neutrophil_percent": "中性粒细胞百分比",
-                  "hemoglobin": "血红蛋白值及单位",
-                  "platelet": "血小板值及单位"
-                },
-                "liver_function": {
-                  "alt": "谷丙转氨酶值及单位",
-                  "ast": "谷草转氨酶值及单位",
-                  "total_bilirubin": "总胆红素值及单位",
-                  "direct_bilirubin": "直接胆红素值及单位",
-                  "albumin": "白蛋白值及单位"
-                },
-                "amylase": "淀粉酶值及单位（如有）",
-                "crp": "C反应蛋白值及单位（如有）",
-                "abdominal_ultrasound": "腹部超声结果（如有）",
-                "abdominal_ct": "腹部CT结果（如有）",
-                "pathology": "病理结果（如有）"
+                "检查项目名称（如心电图/心肌酶/血脂/血糖/超声/CT等）": "检查结果描述（值+单位+参考范围+异常标志），按文档实际检查项填写"
               },
               "physical_exam": {
-                "temperature": "体温",
-                "pulse": "脉搏",
-                "respiration": "呼吸",
-                "blood_pressure": "血压",
-                "abdominal": "腹部体征"
+                "temperature": "体温（如有）",
+                "pulse": "脉搏（如有）",
+                "respiration": "呼吸（如有）",
+                "blood_pressure": "血压（如有）",
+                "其他体征": "按文档实际体格检查内容补充"
               },
               "procedures": [
                 {
@@ -112,10 +95,10 @@ public class PromptTemplateService {
             }
 
             【抽取要求】：
-            1. 严格按照上述JSON结构输出，不要添加或删除字段
-            2. 只提取文档中明确出现的信息，不要推测或编造
-            3. 文档中没有的字段，设置为null或空数组[]
-            4. blood_routine和liver_function内的子字段按实际检查结果填写
+            1. 严格按照上述JSON结构输出，外层字段不要添加或删除
+            2. key_examinations是对象，key是检查项目名称（如心电图、心肌酶谱、血脂、糖化血红蛋白、心脏超声、冠脉CTA等），value是检查结果描述
+            3. 只提取文档中明确出现的信息，不要推测或编造
+            4. 文档中没有的字段，设置为null或空数组[]
             5. 用药清单要完整提取所有药品，包括名称、剂量、频次、疗程
             6. 日期格式统一为YYYY-MM-DD
             7. 不要输出任何解释性文字，只输出JSON
@@ -146,22 +129,7 @@ public class PromptTemplateService {
               "instrument": "检验仪器（如有）",
               "report_type": "报告类型（如：血常规、生化全项等）",
               "results": {
-                "liver_function": {
-                  "项目英文缩写": {"value": "结果值", "unit": "单位", "reference": "参考范围", "abnormal": true/false},
-                  "其他项目": {...}
-                },
-                "renal_function": {
-                  "...": {...}
-                },
-                "blood_lipids": {
-                  "...": {...}
-                },
-                "electrolytes": {
-                  "...": {...}
-                },
-                "其他功能分组": {
-                  "...": {...}
-                }
+                "项目英文缩写（如WBC/RBC/HGB/PLT等）": {"value": "结果值", "unit": "单位", "reference": "参考范围", "abnormal": true/false, "direction": "↑/↓/null"}
               },
               "abnormal_items": [
                 {"item": "异常项目名称", "value": "结果值", "reference": "参考范围", "direction": "↑/↓", "note": "备注（如有）"}
@@ -170,12 +138,12 @@ public class PromptTemplateService {
             }
 
             【抽取要求】：
-            1. 严格按照上述JSON结构输出，不要添加或删除字段
-            2. results按功能分组（如liver_function肝功、renal_function肾功等），每组内是项目缩写作为key
-            3. 每个项目对象包含value（结果值）、unit（单位）、reference（参考范围）、abnormal（是否异常true/false）
+            1. 严格按照上述JSON结构输出，外层字段不要添加或删除
+            2. results是对象，key是检验项目的英文缩写（如WBC、RBC、HGB、PLT、PDW等），value是包含value/unit/reference/abnormal/direction的对象
+            3. 每个项目对象包含value（结果值）、unit（单位）、reference（参考范围）、abnormal（是否异常true/false）、direction（↑/↓/null）
             4. 异常标志↑表示升高，↓表示降低，填入direction字段
             5. 所有异常项目汇总到abnormal_items数组中，每项包含item、value、reference、direction、note
-            6. 文档中没有的功能分组不要输出，没有的字段设为null或空数组[]
+            6. 文档中没有的字段，设置为null或空数组[]
             7. 不要输出任何解释性文字，只输出JSON
 
             请直接输出JSON。

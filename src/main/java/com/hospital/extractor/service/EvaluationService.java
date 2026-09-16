@@ -139,6 +139,9 @@ public class EvaluationService {
         Metrics metrics = new Metrics();
         List<String> errorFields = new ArrayList<>();
 
+        // 构建模糊匹配的key映射
+        Map<String, String> fuzzyKeyMap = buildFuzzyKeyMap(extracted.keySet());
+
         // 1. 字段级评估：比较顶层字段
         int totalFields = 0;
         int matchedFields = 0;
@@ -152,7 +155,15 @@ public class EvaluationService {
 
             totalFields++;
 
+            // 先精确匹配，找不到再模糊匹配
             Object extValue = extracted.get(key);
+            if (extValue == null) {
+                String fuzzyKey = fuzzyKeyMap.get(normalizeKey(key));
+                if (fuzzyKey != null) {
+                    extValue = extracted.get(fuzzyKey);
+                }
+            }
+
             if (extValue == null) {
                 errorFields.add(key + ": 缺失");
                 continue;
@@ -248,12 +259,23 @@ public class EvaluationService {
         int extFields = extracted.size();
         int matchedFields = 0;
 
+        Map<String, String> fuzzyKeyMap = buildFuzzyKeyMap(groundTruth.keySet());
+
         for (Map.Entry<String, Object> extEntry : extracted.entrySet()) {
             String key = extEntry.getKey();
             if ("document_type".equals(key)) continue;
 
-            if (groundTruth.containsKey(key)) {
-                if (compareValue(extEntry.getValue(), groundTruth.get(key))) {
+            // 先精确匹配，找不到再模糊匹配
+            Object gtValue = groundTruth.get(key);
+            if (gtValue == null) {
+                String fuzzyKey = fuzzyKeyMap.get(normalizeKey(key));
+                if (fuzzyKey != null) {
+                    gtValue = groundTruth.get(fuzzyKey);
+                }
+            }
+
+            if (gtValue != null) {
+                if (compareValue(extEntry.getValue(), gtValue)) {
                     matchedFields++;
                 }
             }
@@ -284,19 +306,27 @@ public class EvaluationService {
             return 1.0; // 没有数值字段，默认100%
         }
 
+        // 构建项目名到项目的映射（规范化key）
+        Map<String, Map<String, Object>> extItemMap = new HashMap<>();
+        for (Map<String, Object> item : extItems) {
+            String name = (String) item.get("itemName");
+            if (name != null) {
+                extItemMap.put(normalizeKey(name), item);
+            }
+        }
+
         int matched = 0;
         for (Map<String, Object> gtItem : gtItems) {
-            String itemName = (String) gtItem.get("itemName");
-            String gtValue = (String) gtItem.get("result");
+            String itemName = String.valueOf(gtItem.get("itemName"));
+            String gtValue = String.valueOf(gtItem.get("value"));
 
-            for (Map<String, Object> extItem : extItems) {
-                String extName = (String) extItem.get("itemName");
-                if (itemName != null && itemName.equals(extName)) {
-                    String extValue = (String) extItem.get("result");
-                    if (extractNumber(extValue).equals(extractNumber(gtValue))) {
-                        matched++;
-                    }
-                    break;
+            if (itemName == null || gtValue == null) continue;
+
+            Map<String, Object> extItem = extItemMap.get(normalizeKey(itemName));
+            if (extItem != null) {
+                String extValue = String.valueOf(extItem.get("value"));
+                if (extValue != null && extractNumber(extValue).equals(extractNumber(gtValue))) {
+                    matched++;
                 }
             }
         }
@@ -316,24 +346,45 @@ public class EvaluationService {
             return 1.0;
         }
 
+        // 构建项目名到项目的映射（规范化key）
+        Map<String, Map<String, Object>> extItemMap = new HashMap<>();
+        for (Map<String, Object> item : extItems) {
+            String name = (String) item.get("itemName");
+            if (name != null) {
+                extItemMap.put(normalizeKey(name), item);
+            }
+        }
+
         int matched = 0;
         int total = 0;
 
         for (Map<String, Object> gtItem : gtItems) {
             String itemName = (String) gtItem.get("itemName");
-            String gtFlag = (String) gtItem.get("flag");
-            boolean gtAbnormal = gtFlag != null && (gtFlag.contains("↑") || gtFlag.contains("↓") || "H".equals(gtFlag) || "L".equals(gtFlag));
+            if (itemName == null) continue;
 
-            for (Map<String, Object> extItem : extItems) {
-                String extName = (String) extItem.get("itemName");
-                if (itemName != null && itemName.equals(extName)) {
-                    total++;
-                    String extFlag = (String) extItem.get("flag");
-                    boolean extAbnormal = extFlag != null && (extFlag.contains("↑") || extFlag.contains("↓") || "H".equals(extFlag) || "L".equals(extFlag));
-                    if (gtAbnormal == extAbnormal) {
-                        matched++;
-                    }
-                    break;
+            // ground truth中的异常标志：abnormal布尔值 或 direction字符串
+            Object gtAbnormalObj = gtItem.get("abnormal");
+            boolean gtAbnormal = false;
+            if (gtAbnormalObj instanceof Boolean) {
+                gtAbnormal = (Boolean) gtAbnormalObj;
+            } else {
+                String direction = (String) gtItem.get("direction");
+                gtAbnormal = direction != null && (direction.contains("↑") || direction.contains("↓"));
+            }
+
+            Map<String, Object> extItem = extItemMap.get(normalizeKey(itemName));
+            if (extItem != null) {
+                total++;
+                Object extAbnormalObj = extItem.get("abnormal");
+                boolean extAbnormal = false;
+                if (extAbnormalObj instanceof Boolean) {
+                    extAbnormal = (Boolean) extAbnormalObj;
+                } else {
+                    String direction = (String) extItem.get("direction");
+                    extAbnormal = direction != null && (direction.contains("↑") || direction.contains("↓"));
+                }
+                if (gtAbnormal == extAbnormal) {
+                    matched++;
                 }
             }
         }
@@ -394,10 +445,49 @@ public class EvaluationService {
 
     // ========== 辅助方法 ==========
 
+    /**
+     * 规范化字段名：去除下划线、连字符，转小写
+     */
+    private String normalizeKey(String key) {
+        if (key == null) return "";
+        return key.toLowerCase()
+                .replace("_", "")
+                .replace("-", "")
+                .replace(" ", "");
+    }
+
+    /**
+     * 构建模糊匹配的key映射
+     * key: 规范化后的key，value: 原始key
+     */
+    private Map<String, String> buildFuzzyKeyMap(java.util.Set<String> keys) {
+        Map<String, String> map = new HashMap<>();
+        for (String key : keys) {
+            map.put(normalizeKey(key), key);
+        }
+        return map;
+    }
+
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> findLabItems(Map<String, Object> data) {
-        // 尝试从不同字段名查找检验项目列表
-        String[] possibleKeys = {"labItems", "testItems", "items", "labResults", "results"};
+        // 从results字段获取检验项目（平铺结构：key是项目缩写，value是结果对象）
+        Object resultsObj = data.get("results");
+        if (resultsObj instanceof Map) {
+            Map<String, Object> resultsMap = (Map<String, Object>) resultsObj;
+            List<Map<String, Object>> items = new ArrayList<>();
+            for (Map.Entry<String, Object> entry : resultsMap.entrySet()) {
+                if (entry.getValue() instanceof Map) {
+                    Map<String, Object> item = (Map<String, Object>) entry.getValue();
+                    // 添加项目名称
+                    item.put("itemName", entry.getKey());
+                    items.add(item);
+                }
+            }
+            return items;
+        }
+
+        // 兼容旧结构：如果是数组形式
+        String[] possibleKeys = {"labItems", "testItems", "items", "labResults"};
         for (String key : possibleKeys) {
             Object value = data.get(key);
             if (value instanceof List) {
