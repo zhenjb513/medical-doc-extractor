@@ -60,8 +60,8 @@ public class PromptTemplateService {
                 "hospital_days": "住院天数（整数）"
               },
               "chief_complaint": "主诉",
-              "admission_diagnosis": ["入院诊断1", "入院诊断2"],
-              "discharge_diagnosis": ["出院诊断1", "出院诊断2"],
+              "admission_diagnosis": ["入院诊断1", "入院诊断2", "每个诊断单独一个数组元素，不要合并"],
+              "discharge_diagnosis": ["出院诊断1", "出院诊断2", "每个诊断单独一个数组元素，不要合并"],
               "key_examinations": {
                 "检查项目名称（如心电图/心肌酶/血脂/血糖/超声/CT等）": "检查结果描述（值+单位+参考范围+异常标志），按文档实际检查项填写"
               },
@@ -96,12 +96,14 @@ public class PromptTemplateService {
 
             【抽取要求】：
             1. 严格按照上述JSON结构输出，外层字段不要添加或删除
-            2. key_examinations是对象，key是检查项目名称（如心电图、心肌酶谱、血脂、糖化血红蛋白、心脏超声、冠脉CTA等），value是检查结果描述
-            3. 只提取文档中明确出现的信息，不要推测或编造
-            4. 文档中没有的字段，设置为null或空数组[]
-            5. 用药清单要完整提取所有药品，包括名称、剂量、频次、疗程
-            6. 日期格式统一为YYYY-MM-DD
-            7. 不要输出任何解释性文字，只输出JSON
+            2. admission_diagnosis和discharge_diagnosis：每个诊断单独一个数组元素，绝对不要把多个诊断合并成一个字符串
+            3. key_examinations是对象，key是检查项目中文名称（如心电图、心肌酶谱、血脂、糖化血红蛋白、心脏超声、冠脉CTA等），value是检查结果描述
+            4. 只提取文档中明确出现的信息，不要推测或编造
+            5. 文档中没有的字段，设置为null或空数组[]
+            6. discharge_medications是对象数组，每个药品是一个对象，包含name/dosage/frequency/duration字段，不要用字符串表示
+            7. 用药清单要完整提取所有药品，包括名称、剂量、频次、疗程
+            8. 日期格式统一为YYYY-MM-DD
+            9. 不要输出任何解释性文字，只输出JSON
 
             请直接输出JSON。
             """;

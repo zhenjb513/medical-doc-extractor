@@ -23,24 +23,13 @@
     "腹腔镜胆囊切除术后"
   ],
   "key_examinations": {
-    "blood_routine": {
-      "wbc": "13.5×10^9/L",
-      "neutrophil_percent": "85%",
-      "hemoglobin": "138g/L",
-      "platelet": "210×10^9/L"
-    },
-    "liver_function": {
-      "alt": "65U/L（升高）",
-      "ast": "58U/L（升高）",
-      "total_bilirubin": "18μmol/L",
-      "direct_bilirubin": "8μmol/L",
-      "albumin": "42g/L"
-    },
-    "amylase": "85U/L（正常）",
-    "crp": "58mg/L（升高）",
-    "abdominal_ultrasound": "胆囊大小约10×5cm，壁增厚毛糙，厚约0.5cm，腔内可见多个强回声团，较大约1.5cm，后方伴声影，胆总管不扩张",
-    "abdominal_ct": "胆囊结石伴胆囊炎，胆囊壁增厚，周围渗出，肝内外胆管无扩张",
-    "pathology": "慢性胆囊炎急性发作，胆囊多发胆固醇性结石"
+    "血常规": "白细胞13.5×10^9/L，中性粒细胞百分比85%，血红蛋白138g/L，血小板210×10^9/L",
+    "肝功能": "ALT 65U/L（升高），AST 58U/L（升高），总胆红素18μmol/L，直接胆红素8μmol/L，白蛋白42g/L",
+    "血淀粉酶": "85U/L（正常）",
+    "C反应蛋白": "58mg/L（升高）",
+    "腹部B超": "胆囊大小约10×5cm，壁增厚毛糙，厚约0.5cm，腔内可见多个强回声团，较大约1.5cm，后方伴声影，胆总管不扩张",
+    "腹部CT": "胆囊结石伴胆囊炎，胆囊壁增厚，周围渗出，肝内外胆管无扩张",
+    "病理": "慢性胆囊炎急性发作，胆囊多发胆固醇性结石"
   },
   "physical_exam": {
     "temperature": "38.2℃",

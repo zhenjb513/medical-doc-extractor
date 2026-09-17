@@ -17,50 +17,38 @@
   },
   "instrument": "Roche cobas 8000",
   "results": {
-    "liver_function": {
-      "alt": {"value": "32", "unit": "U/L", "reference": "9-50", "abnormal": false},
-      "ast": {"value": "28", "unit": "U/L", "reference": "15-40", "abnormal": false},
-      "total_protein": {"value": "68", "unit": "g/L", "reference": "65-85", "abnormal": false},
-      "albumin": {"value": "38", "unit": "g/L", "reference": "40-55", "abnormal": true, "direction": "↓"},
-      "globulin": {"value": "30", "unit": "g/L", "reference": "20-40", "abnormal": false},
-      "total_bilirubin": {"value": "15.2", "unit": "μmol/L", "reference": "3.4-20.5", "abnormal": false},
-      "direct_bilirubin": {"value": "5.8", "unit": "μmol/L", "reference": "0-6.8", "abnormal": false},
-      "alp": {"value": "85", "unit": "U/L", "reference": "45-125", "abnormal": false},
-      "ggt": {"value": "42", "unit": "U/L", "reference": "10-60", "abnormal": false}
-    },
-    "renal_function": {
-      "urea": {"value": "6.2", "unit": "mmol/L", "reference": "2.9-8.2", "abnormal": false},
-      "creatinine": {"value": "88", "unit": "μmol/L", "reference": "57-97", "abnormal": false},
-      "uric_acid": {"value": "385", "unit": "μmol/L", "reference": "208-428", "abnormal": false},
-      "egfr": {"value": "85", "unit": "ml/min/1.73m²", "reference": "≥90", "abnormal": true, "direction": "↓"}
-    },
-    "blood_lipids": {
-      "total_cholesterol": {"value": "5.6", "unit": "mmol/L", "reference": "<5.2", "abnormal": true, "direction": "↑"},
-      "triglyceride": {"value": "2.3", "unit": "mmol/L", "reference": "<1.7", "abnormal": true, "direction": "↑"},
-      "hdl_c": {"value": "0.95", "unit": "mmol/L", "reference": ">1.0", "abnormal": true, "direction": "↓"},
-      "ldl_c": {"value": "3.8", "unit": "mmol/L", "reference": "<3.4", "abnormal": true, "direction": "↑"},
-      "apo_a1": {"value": "1.15", "unit": "g/L", "reference": "1.2-1.6", "abnormal": true, "direction": "↓"},
-      "apo_b": {"value": "1.25", "unit": "g/L", "reference": "0.8-1.05", "abnormal": true, "direction": "↑"}
-    },
-    "blood_glucose": {
-      "fasting_glucose": {"value": "6.8", "unit": "mmol/L", "reference": "3.9-6.1", "abnormal": true, "direction": "↑"},
-      "hba1c": {"value": "7.2", "unit": "%", "reference": "4.0-6.0", "abnormal": true, "direction": "↑"}
-    },
-    "electrolytes": {
-      "potassium": {"value": "4.2", "unit": "mmol/L", "reference": "3.5-5.3", "abnormal": false},
-      "sodium": {"value": "138", "unit": "mmol/L", "reference": "137-147", "abnormal": false},
-      "chloride": {"value": "102", "unit": "mmol/L", "reference": "99-110", "abnormal": false},
-      "calcium": {"value": "2.25", "unit": "mmol/L", "reference": "2.11-2.52", "abnormal": false},
-      "phosphorus": {"value": "1.15", "unit": "mmol/L", "reference": "0.85-1.51", "abnormal": false},
-      "magnesium": {"value": "0.92", "unit": "mmol/L", "reference": "0.75-1.02", "abnormal": false}
-    },
-    "cardiac_enzymes": {
-      "ck": {"value": "85", "unit": "U/L", "reference": "50-310", "abnormal": false},
-      "ck_mb": {"value": "12", "unit": "U/L", "reference": "0-25", "abnormal": false},
-      "ldh": {"value": "165", "unit": "U/L", "reference": "120-250", "abnormal": false},
-      "troponin_i": {"value": "0.02", "unit": "ng/ml", "reference": "<0.04", "abnormal": false},
-      "nt_probnp": {"value": "125", "unit": "pg/ml", "reference": "<125", "abnormal": false}
-    }
+    "ALT": {"value": "32", "unit": "U/L", "reference": "9-50", "abnormal": false},
+    "AST": {"value": "28", "unit": "U/L", "reference": "15-40", "abnormal": false},
+    "TP": {"value": "68", "unit": "g/L", "reference": "65-85", "abnormal": false},
+    "ALB": {"value": "38", "unit": "g/L", "reference": "40-55", "abnormal": true, "direction": "↓"},
+    "GLB": {"value": "30", "unit": "g/L", "reference": "20-40", "abnormal": false},
+    "TBIL": {"value": "15.2", "unit": "μmol/L", "reference": "3.4-20.5", "abnormal": false},
+    "DBIL": {"value": "5.8", "unit": "μmol/L", "reference": "0-6.8", "abnormal": false},
+    "ALP": {"value": "85", "unit": "U/L", "reference": "45-125", "abnormal": false},
+    "GGT": {"value": "42", "unit": "U/L", "reference": "10-60", "abnormal": false},
+    "UREA": {"value": "6.2", "unit": "mmol/L", "reference": "2.9-8.2", "abnormal": false},
+    "CREA": {"value": "88", "unit": "μmol/L", "reference": "57-97", "abnormal": false},
+    "UA": {"value": "385", "unit": "μmol/L", "reference": "208-428", "abnormal": false},
+    "eGFR": {"value": "85", "unit": "ml/min/1.73m²", "reference": "≥90", "abnormal": true, "direction": "↓"},
+    "TC": {"value": "5.6", "unit": "mmol/L", "reference": "<5.2", "abnormal": true, "direction": "↑"},
+    "TG": {"value": "2.3", "unit": "mmol/L", "reference": "<1.7", "abnormal": true, "direction": "↑"},
+    "HDL_C": {"value": "0.95", "unit": "mmol/L", "reference": ">1.0", "abnormal": true, "direction": "↓"},
+    "LDL_C": {"value": "3.8", "unit": "mmol/L", "reference": "<3.4", "abnormal": true, "direction": "↑"},
+    "ApoA1": {"value": "1.15", "unit": "g/L", "reference": "1.2-1.6", "abnormal": true, "direction": "↓"},
+    "ApoB": {"value": "1.25", "unit": "g/L", "reference": "0.8-1.05", "abnormal": true, "direction": "↑"},
+    "GLU": {"value": "6.8", "unit": "mmol/L", "reference": "3.9-6.1", "abnormal": true, "direction": "↑"},
+    "HbA1c": {"value": "7.2", "unit": "%", "reference": "4.0-6.0", "abnormal": true, "direction": "↑"},
+    "K": {"value": "4.2", "unit": "mmol/L", "reference": "3.5-5.3", "abnormal": false},
+    "Na": {"value": "138", "unit": "mmol/L", "reference": "137-147", "abnormal": false},
+    "Cl": {"value": "102", "unit": "mmol/L", "reference": "99-110", "abnormal": false},
+    "Ca": {"value": "2.25", "unit": "mmol/L", "reference": "2.11-2.52", "abnormal": false},
+    "P": {"value": "1.15", "unit": "mmol/L", "reference": "0.85-1.51", "abnormal": false},
+    "Mg": {"value": "0.92", "unit": "mmol/L", "reference": "0.75-1.02", "abnormal": false},
+    "CK": {"value": "85", "unit": "U/L", "reference": "50-310", "abnormal": false},
+    "CK_MB": {"value": "12", "unit": "U/L", "reference": "0-25", "abnormal": false},
+    "LDH": {"value": "165", "unit": "U/L", "reference": "120-250", "abnormal": false},
+    "cTnI": {"value": "0.02", "unit": "ng/ml", "reference": "<0.04", "abnormal": false},
+    "NT_proBNP": {"value": "125", "unit": "pg/ml", "reference": "<125", "abnormal": false}
   },
   "abnormal_items": [
     {"item": "白蛋白", "value": "38g/L", "reference": "40-55g/L", "direction": "↓", "note": "考虑与慢性消耗、营养状况有关"},

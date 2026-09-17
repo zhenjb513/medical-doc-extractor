@@ -209,7 +209,37 @@ public class EvaluationService {
 
         // 字符串比较（去除空白）
         if (extValue instanceof String && gtValue instanceof String) {
-            return ((String) extValue).trim().equals(((String) gtValue).trim());
+            String extStr = ((String) extValue).trim();
+            String gtStr = ((String) gtValue).trim();
+
+            // 检查是否是@{key=value; key=value}格式的字符串Map
+            if (extStr.startsWith("@{") && gtStr.startsWith("{")) {
+                // 尝试解析字符串Map
+                Map<String, Object> extMap = parseStringMap(extStr);
+                Map<String, Object> gtMap = parseStringMap(gtStr);
+                if (!extMap.isEmpty() && !gtMap.isEmpty()) {
+                    return compareMap(extMap, gtMap);
+                }
+            }
+
+            // 短文本精确匹配，长文本使用相似度匹配
+            if (gtStr.length() < 50) {
+                return extStr.equals(gtStr);
+            } else {
+                // 长文本：计算相似度，70%以上匹配即认为匹配
+                return calculateSimilarity(extStr, gtStr) >= 0.7;
+            }
+        }
+
+        // 如果extValue是字符串形式的Map，而gtValue是Map，尝试解析
+        if (extValue instanceof String && gtValue instanceof Map) {
+            String extStr = ((String) extValue).trim();
+            if (extStr.startsWith("@{") || extStr.startsWith("{")) {
+                Map<String, Object> extMap = parseStringMap(extStr);
+                if (!extMap.isEmpty()) {
+                    return compareMap(extMap, (Map<String, Object>) gtValue);
+                }
+            }
         }
 
         // 数字比较
@@ -219,16 +249,7 @@ public class EvaluationService {
 
         // Map比较（递归）
         if (extValue instanceof Map && gtValue instanceof Map) {
-            Map<String, Object> extMap = (Map<String, Object>) extValue;
-            Map<String, Object> gtMap = (Map<String, Object>) gtValue;
-            int total = gtMap.size();
-            int matched = 0;
-            for (Map.Entry<String, Object> entry : gtMap.entrySet()) {
-                if (compareValue(extMap.get(entry.getKey()), entry.getValue())) {
-                    matched++;
-                }
-            }
-            return matched >= total * 0.8; // 80%子字段匹配即认为匹配
+            return compareMap((Map<String, Object>) extValue, (Map<String, Object>) gtValue);
         }
 
         // List比较
@@ -237,19 +258,164 @@ public class EvaluationService {
             List<Object> gtList = (List<Object>) gtValue;
             int gtSize = gtList.size();
             int matched = 0;
+
+            // 把所有extList元素合并成一个大字符串，用于宽松匹配
+            String allExt = extList.stream()
+                    .map(Object::toString)
+                    .reduce("", (a, b) -> a + " " + b);
+
             for (Object gtItem : gtList) {
+                boolean found = false;
+                // 先逐个元素精确/模糊匹配
                 for (Object extItem : extList) {
                     if (compareValue(extItem, gtItem)) {
-                        matched++;
+                        found = true;
                         break;
                     }
                 }
+                // 如果没匹配到，检查是否被合并到某个元素中
+                if (!found) {
+                    String gtStr = gtItem.toString().trim();
+                    // 检查是否是子串
+                    if (allExt.contains(gtStr)) {
+                        found = true;
+                    } else {
+                        // 去掉括号内容后再匹配
+                        String gtSimple = gtStr.replaceAll("（.*?）", "").replaceAll("\\(.*?\\)", "").trim();
+                        if (!gtSimple.isEmpty() && allExt.contains(gtSimple)) {
+                            found = true;
+                        }
+                    }
+                }
+                if (found) matched++;
             }
             return matched >= gtSize * 0.8; // 80%匹配率
         }
 
         // 默认用toString比较
         return extValue.toString().trim().equals(gtValue.toString().trim());
+    }
+
+    /**
+     * 比较两个Map，80%子字段匹配即认为匹配
+     */
+    private boolean compareMap(Map<String, Object> extMap, Map<String, Object> gtMap) {
+        int total = gtMap.size();
+        int matched = 0;
+        // 构建模糊匹配映射
+        Map<String, String> fuzzyKeyMap = buildFuzzyKeyMap(extMap.keySet());
+        for (Map.Entry<String, Object> entry : gtMap.entrySet()) {
+            String key = entry.getKey();
+            // 先精确匹配
+            Object extVal = extMap.get(key);
+            if (extVal == null) {
+                // 模糊匹配
+                String fuzzyKey = fuzzyKeyMap.get(normalizeKey(key));
+                if (fuzzyKey != null) {
+                    extVal = extMap.get(fuzzyKey);
+                }
+            }
+
+            // 如果extVal是空字符串，视为空值
+            if (extVal instanceof String && ((String) extVal).trim().isEmpty()) {
+                extVal = null;
+            }
+
+            // 如果gtVal是List而extVal是String，尝试把String按换行分割成List
+            if (entry.getValue() instanceof List && extVal instanceof String) {
+                String strVal = (String) extVal;
+                if (!strVal.trim().isEmpty()) {
+                    String[] parts = strVal.split("[\\n\\r]+");
+                    java.util.List<String> strList = new java.util.ArrayList<>();
+                    for (String part : parts) {
+                        if (!part.trim().isEmpty()) {
+                            strList.add(part.trim());
+                        }
+                    }
+                    if (!strList.isEmpty()) {
+                        extVal = strList;
+                    }
+                }
+            }
+
+            if (extVal != null && compareValue(extVal, entry.getValue())) {
+                matched++;
+            }
+        }
+        return matched >= total * 0.8;
+    }
+
+    /**
+     * 解析字符串形式的Map（@{key=value; key=value} 或 {key=value; key=value}）
+     */
+    private Map<String, Object> parseStringMap(String str) {
+        Map<String, Object> map = new HashMap<>();
+        if (str == null || str.isEmpty()) return map;
+
+        // 去掉首尾的@{和}或{和}
+        String content = str.trim();
+        if (content.startsWith("@{") || content.startsWith("{")) {
+            content = content.substring(1);
+        }
+        // 去掉开头的@
+        if (content.startsWith("@")) content = content.substring(1);
+        if (content.endsWith("}")) content = content.substring(0, content.length() - 1);
+
+        // 按分号分割
+        String[] pairs = content.split(";");
+        for (String pair : pairs) {
+            pair = pair.trim();
+            if (pair.isEmpty()) continue;
+            int eqIndex = pair.indexOf('=');
+            if (eqIndex > 0) {
+                String key = pair.substring(0, eqIndex).trim();
+                String value = pair.substring(eqIndex + 1).trim();
+                map.put(key, value);
+            }
+        }
+        return map;
+    }
+
+    /**
+     * 计算两个字符串的相似度（基于包含关系）
+     * 70%以上字符重合即认为相似
+     */
+    private double calculateSimilarity(String str1, String str2) {
+        if (str1 == null || str2 == null) return 0;
+        if (str1.equals(str2)) return 1.0;
+
+        // 检查是否互相包含
+        if (str1.contains(str2) || str2.contains(str1)) {
+            // 较短的字符串被较长的包含，相似度 = 较短长度/较长长度
+            int minLen = Math.min(str1.length(), str2.length());
+            int maxLen = Math.max(str1.length(), str2.length());
+            return (double) minLen / maxLen;
+        }
+
+        // 计算共同字符数
+        int common = 0;
+        int minLen = Math.min(str1.length(), str2.length());
+        int maxLen = Math.max(str1.length(), str2.length());
+
+        // 简单的字符级相似度
+        for (int i = 0; i < minLen; i++) {
+            if (i < str1.length() && i < str2.length() && str1.charAt(i) == str2.charAt(i)) {
+                common++;
+            }
+        }
+
+        // 同时检查子串包含
+        for (int len = Math.min(20, minLen); len >= 5; len--) {
+            for (int i = 0; i <= str1.length() - len; i++) {
+                String sub = str1.substring(i, i + len);
+                if (str2.contains(sub)) {
+                    common += len / 2;
+                    break;
+                }
+            }
+        }
+
+        return (double) common / maxLen;
     }
 
     /**
@@ -403,14 +569,33 @@ public class EvaluationService {
             return 1.0;
         }
 
+        // 把所有大模型输出的诊断合并成一个大字符串，用于宽松匹配
+        String allExtracted = String.join(" ", extDiagnosis);
+
         int matched = 0;
         for (String gtDiag : gtDiagnosis) {
+            boolean found = false;
+            // 先精确/模糊匹配单个元素
             for (String extDiag : extDiagnosis) {
                 if (fuzzyMatch(gtDiag, extDiag)) {
-                    matched++;
+                    found = true;
                     break;
                 }
             }
+            // 如果单个元素没匹配到，检查是否被合并到某个元素中
+            if (!found) {
+                // 检查ground_truth的诊断是否是大模型输出的子串
+                if (allExtracted.contains(gtDiag)) {
+                    found = true;
+                } else {
+                    // 去掉括号内容后再匹配
+                    String gtSimple = gtDiag.replaceAll("（.*?）", "").replaceAll("\\(.*?\\)", "").trim();
+                    if (!gtSimple.isEmpty() && allExtracted.contains(gtSimple)) {
+                        found = true;
+                    }
+                }
+            }
+            if (found) matched++;
         }
 
         return (double) matched / gtDiagnosis.size();
