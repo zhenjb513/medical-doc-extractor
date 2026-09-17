@@ -24,8 +24,8 @@ public class MedicalDocExtractorApplication {
         SpringApplication.run(MedicalDocExtractorApplication.class, args);
         System.out.println("========================================");
         System.out.println("  医疗文档智能结构化抽取系统启动成功");
-        System.out.println("  访问地址: http://localhost:8091");
-        System.out.println("  接口文档: http://localhost:8091/swagger-ui.html");
+        System.out.println("  访问地址: http://localhost:8081");
+        System.out.println("  接口文档: http://localhost:8081/swagger-ui.html");
         System.out.println("========================================");
     }
 }

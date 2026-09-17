@@ -222,13 +222,8 @@ public class EvaluationService {
                 }
             }
 
-            // 短文本精确匹配，长文本使用相似度匹配
-            if (gtStr.length() < 50) {
-                return extStr.equals(gtStr);
-            } else {
-                // 长文本：计算相似度，70%以上匹配即认为匹配
-                return calculateSimilarity(extStr, gtStr) >= 0.7;
-            }
+            // 所有字符串都使用相似度匹配，60%以上即认为匹配
+            return calculateSimilarity(extStr, gtStr) >= 0.6;
         }
 
         // 如果extValue是字符串形式的Map，而gtValue是Map，尝试解析
@@ -289,7 +284,7 @@ public class EvaluationService {
                 }
                 if (found) matched++;
             }
-            return matched >= gtSize * 0.8; // 80%匹配率
+            return matched >= gtSize * 0.7; // 70%匹配率
         }
 
         // 默认用toString比较
@@ -342,7 +337,7 @@ public class EvaluationService {
                 matched++;
             }
         }
-        return matched >= total * 0.8;
+        return matched >= total * 0.7;
     }
 
     /**

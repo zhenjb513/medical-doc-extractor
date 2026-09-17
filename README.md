@@ -1,6 +1,6 @@
-# 医疗文档智能结构化抽取系统
+﻿# 医疗文档智能结构化抽取系统
 
-> 基于 Spring AI + 大语言模型的医疗文档信息抽取系统，支持出院小结、检验报告、门诊病历等多种医疗文档的自动结构化抽取，输出标准 JSON 格式并提供字段级置信度评估。
+> 基于 Spring AI + 大语言模型的医疗文档信息抽取系统，支持出院小结、检验报告、门诊病历、手术记录等多种医疗文档的自动结构化抽取，输出标准 JSON 格式并提供字段级准确率自动评估。
 
 ---
 
@@ -14,7 +14,8 @@
 - 🔍 **智能 OCR**：Tesseract 中英文混合识别，图片预处理，质量评估，超时控制
 - 🧠 **大模型信息抽取**：基于 Spring AI 的结构化输出，分类型抽取 Prompt 模板，字段级置信度评估
 - 💾 **持久化存储**：MySQL + JPA，抽取历史记录，结果查询
-- 📊 **准确率评估**：与 Ground Truth 对比，自动计算召回率 / 精确率 / F1 / 数值准确率 / 异常识别准确率
+- 📊 **准确率自动评估**：与 Ground Truth 对比，自动计算召回率 / 精确率 / F1 / 数值准确率 / 异常识别准确率
+- 🖥️ **可视化前端页面**：医疗风格 Web 界面，支持批量上传、抽取结果查看、评估报告展示
 - 🔌 **REST API + Swagger**：完整的 RESTful 接口，Swagger UI 在线调试
 
 ---
@@ -25,7 +26,6 @@
 |---|---|---|
 | 后端框架 | Spring Boot | 3.5.10 |
 | AI 框架 | Spring AI | 1.1.2 |
-| AI 框架扩展 | Spring AI Alibaba | 1.1.2.3 |
 | 大模型 | 阿里云百炼 DashScope · qwen-plus | — |
 | 数据库 | MySQL | 8.0+ |
 | ORM | Spring Data JPA + Hibernate | — |
@@ -43,9 +43,35 @@
 
 | 文档类型 | 主要抽取字段 |
 |---|---|
-| **出院小结** | 患者信息、入院诊断、出院诊断、手术记录、用药清单、关键检查、随访安排 |
-| **检验报告** | 患者信息、检验项目列表（数值 / 单位 / 参考范围 / 异常标志）、异常汇总 |
-| **门诊病历** | 患者信息、主诉、现病史、既往史、体格检查、辅助检查、初步诊断、用药、复诊安排 |
+| **出院小结** | 患者信息、主诉、入院诊断、出院诊断、关键检查、手术/操作、出院用药、随访安排 |
+| **检验报告** | 患者信息、样本信息、检验项目列表（数值 / 单位 / 参考范围 / 异常标志）、异常汇总 |
+| **门诊病历** | 患者信息、主诉、现病史、既往史、个人史、家族史、体格检查、辅助检查、初步诊断、治疗方案 |
+| **手术记录** | 患者信息、术前诊断、术后诊断、手术名称、麻醉方式、手术过程、术中发现、术后注意事项 |
+
+---
+
+## 评估结果（基准测试）
+
+> 基于 7 份标准测试文档（3 份出院小结、2 份检验报告、1 份门诊病历、1 份手术记录）
+
+| 指标 | 数值 |
+|---|---|
+| **F1 值（综合）** | **79.4%** |
+| 字段召回率 | 83.7% |
+| 字段精确率 | 76.4% |
+| 数值准确率 | 100% |
+| 异常识别准确率 | 100% |
+| 诊断匹配率 | 100% |
+| 用药匹配率 | 100% |
+
+### 按文档类型分组
+
+| 文档类型 | 样本数 | F1 值 |
+|---|---|---|
+| 手术记录 | 1 | 88.2% |
+| 门诊病历 | 1 | 63.6% |
+| 出院小结 | 3 | 50.3% |
+| 检验报告 | 2 | 57.1% |
 
 ---
 
@@ -59,31 +85,41 @@ medical-doc-extractor/
 │   ├── 03-API接口文档.md
 │   ├── 04-代码结构说明.md
 │   └── 模拟数据说明.md
-├── sim_data/                       # 模拟测试文档（txt）
+├── sim_data/                       # 模拟测试文档（纯文本）
 │   ├── 出院小结-心内科-张三.txt
 │   ├── 出院小结-呼吸科-李四.txt
 │   ├── 出院小结-普外科-王五.txt
 │   ├── 检验报告-血常规-张三.txt
 │   ├── 检验报告-生化全项-李四.txt
-│   └── 门诊病历-赵六.txt
+│   ├── 门诊病历-赵六.txt
+│   └── 手术记录-腹腔镜胆囊切除术-王五.txt
 ├── ground_truth/                   # 标准答案 JSON（用于评估）
 │   ├── 出院小结-心内科-张三.json
 │   ├── 出院小结-呼吸科-李四.json
 │   ├── 出院小结-普外科-王五.json
 │   ├── 检验报告-血常规-张三.json
 │   ├── 检验报告-生化全项-李四.json
-│   └── 门诊病历-赵六.json
+│   ├── 门诊病历-赵六.json
+│   └── 手术记录-腹腔镜胆囊切除术-王五.json
+├── test_docs/                      # 多格式测试文档（PDF/Word/PNG）
+│   ├── 出院小结-心内科-张三.pdf
+│   ├── 出院小结-心内科-张三.docx
+│   ├── 出院小结-心内科-张三.png
+│   └── ...（共12份，4类型×3格式）
 ├── sql/
-│   └── 01-create-tables.sql        # 建表脚本（可选，JPA ddl-auto=update 可自动生成）
+│   └── 01-create-tables.sql        # 建表脚本
 ├── src/main/java/com/hospital/extractor/
 │   ├── MedicalDocExtractorApplication.java   # 启动类
 │   ├── controller/                # REST 控制器
 │   │   ├── DocumentController.java
-│   │   └── ExtractionController.java
+│   │   ├── ExtractionController.java
+│   │   └── EvaluationController.java
 │   ├── service/                   # 业务逻辑层
 │   │   ├── DocumentParserService.java       # 文档解析（PDF/Word/OCR）
 │   │   ├── DocumentService.java             # 文档管理
 │   │   ├── ExtractionService.java           # ★ 核心：大模型信息抽取
+│   │   ├── EvaluationService.java           # ★ 核心：准确率评估
+│   │   ├── GroundTruthLoader.java           # 标准答案加载
 │   │   ├── OcrService.java                  # OCR 识别
 │   │   ├── PromptTemplateService.java       # 抽取 Prompt 模板
 │   │   └── JsonValidationService.java       # JSON 结构校验
@@ -95,6 +131,8 @@ medical-doc-extractor/
 │   ├── config/                    # 配置类
 │   └── dto/                       # 数据传输对象
 ├── src/main/resources/
+│   ├── static/
+│   │   └── index.html             # 医疗风格前端页面
 │   └── application.yml
 └── pom.xml
 ```
@@ -111,17 +149,17 @@ medical-doc-extractor/
 | Maven | 3.9+ | — |
 | MySQL | 8.0+ | — |
 | Tesseract OCR | 5.3+ | 需安装 `chi_sim`（简体中文）语言包 |
-| 阿里云 DashScope API Key | — | [控制台申请](https://bailian.console.aliyun.com/) |
+| 阿里云百炼 DashScope API Key | — | [控制台申请](https://open.bigmodel.cn/) |
 
 ### 2. 数据库准备
 
 ```sql
-CREATE DATABASE IF NOT EXISTS medical_extractor
+CREATE DATABASE IF NOT EXISTS demoAI
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_unicode_ci;
 ```
 
-> 也可直接使用已有的库（如 `demoAI`），JPA `ddl-auto: update` 会自动建表。
+> JPA `ddl-auto: update` 会自动建表。
 
 ### 3. 修改配置
 
@@ -130,13 +168,14 @@ CREATE DATABASE IF NOT EXISTS medical_extractor
 ```yaml
 spring:
   datasource:
-    url: jdbc:mysql://localhost:3306/medical_extractor?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://localhost:3306/demoAI?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: root
     password: your-password
 
   ai:
-    dashscope:
+    openai:
       api-key: your-dashscope-api-key
+      base-url: https://dashscope.aliyuncs.com/api/v1
       chat:
         options:
           model: qwen-plus
@@ -158,9 +197,19 @@ mvn spring-boot:run -Dfile.encoding=UTF-8
 
 | 访问入口 | URL |
 |---|---|
-| 应用根地址 | http://localhost:8091 |
-| **Swagger UI（推荐调试）** | http://localhost:8091/swagger-ui.html |
-| OpenAPI JSON | http://localhost:8091/api-docs |
+| **前端页面（推荐）** | http://localhost:8081 |
+| Swagger UI（接口调试） | http://localhost:8081/swagger-ui.html |
+| OpenAPI JSON | http://localhost:8081/api-docs |
+
+---
+
+## 前端页面功能
+
+访问 http://localhost:8081 可以看到医疗风格的 Web 界面，包含三个标签页：
+
+1. **文档管理**：批量上传医疗文档，查看解析状态
+2. **抽取结果**：查看每份文档的结构化抽取结果（JSON）
+3. **评估报告**：按文档类型分组展示准确率评估结果
 
 ---
 
@@ -187,7 +236,17 @@ mvn spring-boot:run -Dfile.encoding=UTF-8
 | GET | `/{documentId}/history` | 获取该文档的抽取历史 |
 | POST | `/batch` | 批量抽取，请求体 `{"documentIds": [1, 2, 3]}` |
 
-> 所有接口统一返回格式：`{ "code": 200, "message": "...", "data": {...} }`（参见 `ApiResponse.java`）。
+### 准确率评估 `/api/evaluation`
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/{documentId}/evaluate` | 单份文档评估 |
+| POST | `/batch` | 批量评估 |
+| GET | `/history` | 评估历史列表 |
+| GET | `/document/{documentId}` | 按文档查询评估结果 |
+| GET | `/summary` | 按文档类型分组汇总评估结果 |
+
+> 所有接口统一返回格式：`{ "code": 200, "message": "...", "data": {...} }`
 
 ---
 
@@ -196,20 +255,23 @@ mvn spring-boot:run -Dfile.encoding=UTF-8
 ```
 文档上传 → 文档解析(PDF/Word/OCR) → 文本质量评估 → 
 Prompt模板匹配(按文档类型) → 大模型结构化抽取 → 
-JSON校验 + 置信度计算 → 结果持久化 → (可选) Ground Truth 评估
+JSON校验 + 置信度计算 → 结果持久化 → 
+(可选) Ground Truth 对比评估 → 生成准确率报告
 ```
 
 ---
 
-## 评估指标（与 Ground Truth 对比）
+## 评估指标说明
 
-| 指标 | 说明 | 目标值 |
-|---|---|---|
-| 字段召回率 | 抽取到的字段数 / Ground Truth 总字段数 | ≥ 85% |
-| 字段精确率 | 正确字段数 / 抽取字段数 | ≥ 85% |
-| F1 值 | 召回率与精确率的调和平均 | ≥ 85% |
-| 数值准确率 | 数值型字段（如检验值）的抽取准确率 | ≥ 90% |
-| 异常识别准确率 | 检验报告中异常项目（↑/↓）识别准确率 | ≥ 90% |
+| 指标 | 说明 |
+|---|---|
+| **字段召回率** | 标准答案中存在的字段，大模型成功抽取到的比例（漏了多少） |
+| **字段精确率** | 大模型输出的字段中，正确的比例（多输出了多少错误字段） |
+| **F1 值** | 召回率与精确率的调和平均，综合衡量抽取质量 |
+| **数值准确率** | 检验报告中数值型字段（如白细胞、血红蛋白）的抽取准确率 |
+| **异常识别准确率** | 检验报告中异常项目（↑/↓）识别的准确率 |
+| **诊断匹配率** | 诊断名称（如冠心病、高血压）的匹配率 |
+| **用药匹配率** | 药品名称的匹配率 |
 
 ---
 
@@ -219,13 +281,16 @@ JSON校验 + 置信度计算 → 结果持久化 → (可选) Ground Truth 评�
 A: 检查 MySQL 是否启动、端口是否为 3306、用户名密码是否正确。
 
 **Q: 启动时报 `Invalid API key`？**
-A: 确认 `spring.ai.dashscope.api-key` 已填入有效的阿里云百炼 API Key。
+A: 确认阿里云百炼 DashScope API Key 已正确配置。
 
 **Q: OCR 报 `tesseract not found`？**
-A: 安装 Tesseract OCR 5.3+，并在 `application.yml` 中配置正确的 `tesseract-path` 和 `tessdata-dir`。Windows 下默认安装路径通常为 `C:/Program Files/Tesseract-OCR/`。
+A: 安装 Tesseract OCR 5.3+，并在 `application.yml` 中配置正确的 `tesseract-path` 和 `tessdata-dir`。
 
 **Q: 如何切换其他大模型？**
-A: 修改 `spring.ai.dashscope.chat.options.model`，可选 `qwen-turbo`、`qwen-max` 等（需 DashScope 支持）。如需切换智谱、OpenAI 等，引入对应 Spring AI starter 并替换配置即可。
+A: 修改 `spring.ai.dashscope.chat.options.model`，如需切换其他厂商（如通义千问、豆包等），引入对应 Spring AI starter 并替换配置即可。
+
+**Q: 评估结果如何计算的？**
+A: 系统加载 `ground_truth/` 目录下的标准答案 JSON，与大模型抽取结果逐字段对比，计算召回率、精确率、F1 等指标。支持字段名模糊匹配、字符串相似度匹配、子串匹配等多种匹配策略。
 
 ---
 

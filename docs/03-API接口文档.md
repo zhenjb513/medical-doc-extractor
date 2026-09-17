@@ -1,7 +1,7 @@
-# 医疗文档智能结构化抽取系统 - API接口文档
+﻿# 医疗文档智能结构化抽取系统 - API接口文档
 
-> 基础路径：`http://localhost:8091`
-> Swagger UI：`http://localhost:8091/swagger-ui.html`
+> 基础路径：`http://localhost:8081`
+> Swagger UI：`http://localhost:8081/swagger-ui.html`
 > 所有接口统一返回格式：`ApiResponse<T>`
 
 ---
@@ -66,7 +66,7 @@
 - **cURL示例**：
 
 ```bash
-curl -X POST "http://localhost:8091/api/document/upload" \
+curl -X POST "http://localhost:8081/api/document/upload" \
   -F "file=@出院小结-心内科-张三.txt"
 ```
 
@@ -121,7 +121,7 @@ curl -X POST "http://localhost:8091/api/document/upload" \
 
 ```bash
 # 查询所有已完成的出院小结
-curl "http://localhost:8091/api/document/list?page=0&size=10&extractStatus=COMPLETED&docCategory=DISCHARGE_SUMMARY"
+curl "http://localhost:8081/api/document/list?page=0&size=10&extractStatus=COMPLETED&docCategory=DISCHARGE_SUMMARY"
 ```
 
 ---
@@ -490,7 +490,45 @@ curl "http://localhost:8091/api/document/list?page=0&size=10&extractStatus=COMPL
 
 ---
 
-## 七、错误码说明
+---
+
+## 七、准确率评估接口
+
+### 7.1 单份文档评估
+
+- **URL**：`POST /api/evaluation/{documentId}/evaluate`
+- **说明**：对指定文档的抽取结果进行评估，与ground_truth标准答案对比
+
+### 7.2 批量评估
+
+- **URL**：`POST /api/evaluation/batch`
+- **请求体**：`json
+{"documentIds": [1, 2, 3, 4, 5, 6, 7]}
+`
+
+### 7.3 评估历史
+
+- **URL**：`GET /api/evaluation/history`
+- **说明**：查询所有评估批次历史
+
+### 7.4 按文档查询评估结果
+
+- **URL**：`GET /api/evaluation/document/{documentId}`
+- **说明**：查询指定文档的所有评估记录
+
+### 7.5 按批次查询评估结果
+
+- **URL**：`GET /api/evaluation/batch/{batchId}`
+- **说明**：查询指定批次的所有文档评估结果
+
+### 7.6 分组汇总
+
+- **URL**：`GET /api/evaluation/summary`
+- **说明**：按文档类型分组汇总评估指标（召回率、精确率、F1等）
+
+---
+
+## 八、错误码说明
 
 | HTTP状态码 | code | 说明 |
 |---|---|---|
@@ -500,7 +538,7 @@ curl "http://localhost:8091/api/document/list?page=0&size=10&extractStatus=COMPL
 
 ---
 
-## 八、常用调用流程
+## 九、常用调用流程
 
 ### 8.1 完整抽取流程
 
@@ -511,8 +549,8 @@ curl "http://localhost:8091/api/document/list?page=0&size=10&extractStatus=COMPL
 2. 解析文档（可选，会自动触发）
    POST /api/document/{id}/parse → 返回解析结果
 
-3. （触发抽取 - 待实现）
-   POST /api/document/{id}/extract → 触发大模型抽取
+3. 触发抽取
+   POST /api/extraction/{id}/extract → 触发大模型抽取
 
 4. 查看结果
    GET /api/document/{id} → 查看包含抽取结果的文档详情
@@ -525,19 +563,19 @@ curl "http://localhost:8091/api/document/list?page=0&size=10&extractStatus=COMPL
 2. 查询文档列表确认状态
    GET /api/document/list?size=100
 
-3. （触发批量抽取 - 待实现）
+3. 触发批量抽取
    POST /api/extraction/batch
 
-4. 运行评估（需Ground Truth）
-   POST /api/evaluation/run
+4. 运行批量评估
+   POST /api/evaluation/batch
 
-5. 查看评估报告
-   GET /api/evaluation/report
+5. 查看分组汇总报告
+   GET /api/evaluation/summary
 ```
 
 ---
 
-## 九、注意事项
+## 十、注意事项
 
 1. **文件大小限制**：单文件最大 50MB（可在 `application.yml` 中修改）
 2. **文本预览**：解析接口只返回前 500 字符预览，完整文本请用 `/text` 接口
