@@ -1,0 +1,62 @@
+{
+  "document_type": "检验报告",
+  "report_type": "生化全项",
+  "patient_info": {
+    "name": "李红",
+    "gender": "女",
+    "age": 45,
+    "department": "内分泌科门诊",
+    "hospitalization_no": "MZ202405200089"
+  },
+  "sample_info": {
+    "sample_type": "静脉血",
+    "collection_time": "2024-05-20 07:30",
+    "receive_time": "2024-05-20 07:45",
+    "report_time": "2024-05-20 09:30"
+  },
+  "results": {
+    "ALT": {"value": "35", "unit": "U/L", "reference": "9-50 U/L", "abnormal": false},
+    "AST": {"value": "28", "unit": "U/L", "reference": "15-40 U/L", "abnormal": false},
+    "TP": {"value": "72", "unit": "g/L", "reference": "65-85 g/L", "abnormal": false},
+    "ALB": {"value": "42", "unit": "g/L", "reference": "40-55 g/L", "abnormal": false},
+    "GLB": {"value": "30", "unit": "g/L", "reference": "20-40 g/L", "abnormal": false},
+    "TBIL": {"value": "12.5", "unit": "μmol/L", "reference": "3.4-20.5 μmol/L", "abnormal": false},
+    "DBIL": {"value": "4.2", "unit": "μmol/L", "reference": "0-6.8 μmol/L", "abnormal": false},
+    "ALP": {"value": "75", "unit": "U/L", "reference": "45-125 U/L", "abnormal": false},
+    "GGT": {"value": "55", "unit": "U/L", "reference": "10-60 U/L", "abnormal": false},
+    "UREA": {"value": "5.5", "unit": "mmol/L", "reference": "2.9-8.2 mmol/L", "abnormal": false},
+    "CREA": {"value": "75", "unit": "μmol/L", "reference": "41-73 μmol/L", "abnormal": true, "direction": "↑"},
+    "UA": {"value": "320", "unit": "μmol/L", "reference": "155-357 μmol/L", "abnormal": false},
+    "eGFR": {"value": "95", "unit": "ml/min/1.73m²", "reference": "≥90", "abnormal": false},
+    "TC": {"value": "6.2", "unit": "mmol/L", "reference": "<5.2 mmol/L", "abnormal": true, "direction": "↑"},
+    "TG": {"value": "2.8", "unit": "mmol/L", "reference": "<1.7 mmol/L", "abnormal": true, "direction": "↑"},
+    "HDL_C": {"value": "0.85", "unit": "mmol/L", "reference": ">1.0 mmol/L", "abnormal": true, "direction": "↓"},
+    "LDL_C": {"value": "4.2", "unit": "mmol/L", "reference": "<3.4 mmol/L", "abnormal": true, "direction": "↑"},
+    "ApoA1": {"value": "1.05", "unit": "g/L", "reference": "1.2-1.6 g/L", "abnormal": true, "direction": "↓"},
+    "ApoB": {"value": "1.35", "unit": "g/L", "reference": "0.8-1.05 g/L", "abnormal": true, "direction": "↑"},
+    "GLU": {"value": "8.5", "unit": "mmol/L", "reference": "3.9-6.1 mmol/L", "abnormal": true, "direction": "↑"},
+    "HbA1c": {"value": "8.2", "unit": "%", "reference": "4.0-6.0 %", "abnormal": true, "direction": "↑"},
+    "K": {"value": "4.0", "unit": "mmol/L", "reference": "3.5-5.3 mmol/L", "abnormal": false},
+    "Na": {"value": "138", "unit": "mmol/L", "reference": "137-147 mmol/L", "abnormal": false},
+    "Cl": {"value": "100", "unit": "mmol/L", "reference": "99-110 mmol/L", "abnormal": false},
+    "Ca": {"value": "2.25", "unit": "mmol/L", "reference": "2.11-2.52 mmol/L", "abnormal": false},
+    "P": {"value": "1.15", "unit": "mmol/L", "reference": "0.85-1.51 mmol/L", "abnormal": false},
+    "Mg": {"value": "0.95", "unit": "mmol/L", "reference": "0.75-1.02 mmol/L", "abnormal": false},
+    "CK": {"value": "65", "unit": "U/L", "reference": "50-310 U/L", "abnormal": false},
+    "CK_MB": {"value": "10", "unit": "U/L", "reference": "0-25 U/L", "abnormal": false},
+    "LDH": {"value": "155", "unit": "U/L", "reference": "120-250 U/L", "abnormal": false},
+    "cTnI": {"value": "0.01", "unit": "ng/ml", "reference": "<0.04 ng/ml", "abnormal": false}
+  },
+  "abnormal_items": [
+    {"item": "肌酐", "value": "75 μmol/L", "reference": "41-73 μmol/L", "direction": "↑"},
+    {"item": "总胆固醇", "value": "6.2 mmol/L", "reference": "<5.2 mmol/L", "direction": "↑"},
+    {"item": "甘油三酯", "value": "2.8 mmol/L", "reference": "<1.7 mmol/L", "direction": "↑"},
+    {"item": "高密度脂蛋白", "value": "0.85 mmol/L", "reference": ">1.0 mmol/L", "direction": "↓"},
+    {"item": "低密度脂蛋白", "value": "4.2 mmol/L", "reference": "<3.4 mmol/L", "direction": "↑"},
+    {"item": "载脂蛋白A1", "value": "1.05 g/L", "reference": "1.2-1.6 g/L", "direction": "↓"},
+    {"item": "载脂蛋白B", "value": "1.35 g/L", "reference": "0.8-1.05 g/L", "direction": "↑"},
+    {"item": "空腹血糖", "value": "8.5 mmol/L", "reference": "3.9-6.1 mmol/L", "direction": "↑"},
+    {"item": "糖化血红蛋白", "value": "8.2 %", "reference": "4.0-6.0 %", "direction": "↑"}
+  ],
+  "summary": "异常项目汇总：1. 空腹血糖8.5mmol/L，糖化血红蛋白8.2%，提示糖尿病控制不佳；2. 血脂异常：总胆固醇、甘油三酯、低密度脂蛋白升高，高密度脂蛋白降低；3. 肌酐轻度升高，建议定期监测肾功能"
+}

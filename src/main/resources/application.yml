@@ -61,8 +61,8 @@ app:
   # OCR配置
   ocr:
     enabled: true
-    tesseract-path: C:/Program Files/Tesseract-OCR/tesseract.exe
-    tessdata-dir: C:/Program Files/Tesseract-OCR/tessdata
+    tesseract-path: D:/Program Files/Tesseract-OCR/tesseract.exe
+    tessdata-dir: D:/tessdata
     language: chi_sim+eng
     dpi: 300
   # 抽取配置

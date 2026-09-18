@@ -164,12 +164,31 @@ public class DocumentParserService {
 
     /**
      * 解析Word文档（.docx）
+     * 支持真正的docx格式，以及HTML格式的doc文件
      */
     private ParseResult parseWord(File file) throws IOException {
         ParseResult result = new ParseResult();
         result.setFileType("WORD");
         result.setOcrUsed(false);
 
+        // 先读取文件内容，检测是否是HTML格式
+        byte[] fileBytes = Files.readAllBytes(file.toPath());
+        String content = new String(fileBytes, StandardCharsets.UTF_8);
+
+        // 检测是否是HTML格式（很多doc文件实际上是HTML导出的）
+        if (isHtmlContent(content)) {
+            log.info("检测到HTML格式的doc文件，使用HTML解析");
+            String text = extractTextFromHtml(content);
+            result.setText(text);
+            result.setPageCount(1);
+            result.setTextCoverage(1.0);
+            result.setTextQuality("GOOD");
+            result.setSuccess(true);
+            log.info("HTML解析完成，文本长度: {} 字符", text.length());
+            return result;
+        }
+
+        // 真正的docx格式，用POI解析
         try (FileInputStream fis = new FileInputStream(file);
              XWPFDocument document = new XWPFDocument(fis)) {
 
@@ -205,9 +224,72 @@ public class DocumentParserService {
             result.setTextQuality("GOOD");
             result.setSuccess(true);
 
-            log.info("Word解析完成，文本长度: {} 字符", result.getText().length());
+            log.info("Word(docx)解析完成，文本长度: {} 字符", result.getText().length());
             return result;
         }
+    }
+
+    /**
+     * 检测内容是否是HTML格式
+     */
+    private boolean isHtmlContent(String content) {
+        if (content == null || content.isEmpty()) {
+            return false;
+        }
+        String lowerContent = content.toLowerCase().trim();
+        return lowerContent.startsWith("<!doctype html") ||
+               lowerContent.startsWith("<html") ||
+               lowerContent.contains("<table") ||
+               lowerContent.contains("<body");
+    }
+
+    /**
+     * 从HTML内容中提取纯文本
+     */
+    private String extractTextFromHtml(String html) {
+        if (html == null || html.isEmpty()) {
+            return "";
+        }
+
+        // 移除script和style标签
+        String text = html.replaceAll("(?is)<script[^>]*>.*?</script>", "");
+        text = text.replaceAll("(?is)<style[^>]*>.*?</style>", "");
+
+        // 将<br>和<p>标签转换为换行
+        text = text.replaceAll("(?i)<br\\s*/?>", "\n");
+        text = text.replaceAll("(?i)<p[^>]*>", "\n");
+        text = text.replaceAll("(?i)</p>", "\n");
+
+        // 将表格行转换为换行
+        text = text.replaceAll("(?i)<tr[^>]*>", "\n");
+        text = text.replaceAll("(?i)</tr>", "\n");
+
+        // 将表格单元格用制表符分隔
+        text = text.replaceAll("(?i)<td[^>]*>", "\t");
+        text = text.replaceAll("(?i)<th[^>]*>", "\t");
+
+        // 移除所有其他HTML标签
+        text = text.replaceAll("<[^>]+>", "");
+
+        // 解码HTML实体
+        text = text.replace("&nbsp;", " ")
+                   .replace("&amp;", "&")
+                   .replace("&lt;", "<")
+                   .replace("&gt;", ">")
+                   .replace("&quot;", "\"")
+                   .replace("&#39;", "'");
+
+        // 清理多余空行和空格
+        String[] lines = text.split("\n");
+        StringBuilder result = new StringBuilder();
+        for (String line : lines) {
+            String trimmed = line.trim();
+            if (!trimmed.isEmpty()) {
+                result.append(trimmed).append("\n");
+            }
+        }
+
+        return result.toString().trim();
     }
 
     /**

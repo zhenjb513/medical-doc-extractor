@@ -1,0 +1,47 @@
+{
+  "document_type": "出院小结",
+  "patient_info": {
+    "name": "王建国",
+    "gender": "男",
+    "age": 68,
+    "ethnicity": "汉",
+    "hospitalization_no": "ZY202406010456",
+    "department": "消化内科",
+    "bed_no": "25",
+    "admission_date": "2024-06-01",
+    "discharge_date": "2024-06-15",
+    "hospital_days": 14
+  },
+  "chief_complaint": "腹胀伴双下肢水肿1月，加重1周",
+  "admission_diagnosis": [
+    "乙肝后肝硬化失代偿期",
+    "腹水",
+    "食管胃底静脉曲张",
+    "脾功能亢进",
+    "慢性乙型病毒性肝炎"
+  ],
+  "discharge_diagnosis": [
+    "乙肝后肝硬化失代偿期",
+    "腹水（已控制）",
+    "食管胃底静脉曲张",
+    "脾功能亢进",
+    "慢性乙型病毒性肝炎"
+  ],
+  "key_examinations": {
+    "血常规": "白细胞3.2×10^9/L，红细胞3.5×10^12/L，血红蛋白110g/L，血小板85×10^9/L",
+    "肝功能": "ALT 65U/L，AST 78U/L，总胆红素35μmol/L，白蛋白28g/L",
+    "凝血功能": "PT 16秒，INR 1.35",
+    "乙肝两对半": "HBsAg(+)，HBeAg(-)，HBcAb(+)",
+    "HBV-DNA": "2.5×10^5 IU/ml",
+    "腹水常规": "淡黄色，比重1.012，白细胞250×10^6/L，中性粒细胞30%",
+    "腹部B超": "肝硬化，脾大，大量腹水，门静脉主干直径14mm",
+    "胃镜": "食管静脉曲张（中度），胃底静脉曲张（轻度）"
+  },
+  "discharge_medications": [
+    {"name": "恩替卡韦", "dosage": "0.5mg", "frequency": "qd", "duration": "终身"},
+    {"name": "螺内酯", "dosage": "40mg", "frequency": "bid", "duration": ""},
+    {"name": "呋塞米", "dosage": "20mg", "frequency": "qd", "duration": ""},
+    {"name": "水飞蓟宾", "dosage": "70mg", "frequency": "tid", "duration": ""}
+  ],
+  "follow_up": "1个月后门诊复查肝功能、乙肝DNA、腹部B超"
+}

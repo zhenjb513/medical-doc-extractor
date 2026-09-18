@@ -1,0 +1,49 @@
+{
+  "document_type": "出院小结",
+  "patient_info": {
+    "name": "赵强",
+    "gender": "男",
+    "age": 60,
+    "ethnicity": "汉",
+    "hospitalization_no": "ZY202406050567",
+    "department": "神经内科",
+    "bed_no": "22",
+    "admission_date": "2024-06-05",
+    "discharge_date": "2024-06-18",
+    "hospital_days": 13
+  },
+  "chief_complaint": "右侧肢体无力伴言语不清2天",
+  "admission_diagnosis": [
+    "急性脑梗死（左侧基底节区，大动脉粥样硬化型）",
+    "左侧大脑中动脉狭窄",
+    "高血压病2级（很高危）",
+    "2型糖尿病",
+    "高脂血症"
+  ],
+  "discharge_diagnosis": [
+    "急性脑梗死（左侧基底节区，大动脉粥样硬化型，恢复期）",
+    "左侧大脑中动脉狭窄",
+    "高血压病2级（很高危）",
+    "2型糖尿病",
+    "高脂血症"
+  ],
+  "key_examinations": {
+    "头颅MRI": "左侧基底节区急性脑梗死，大小约2.0×1.5cm",
+    "头颅MRA": "左侧大脑中动脉M1段狭窄约70%",
+    "颈动脉超声": "双侧颈动脉粥样硬化斑块形成，右侧颈动脉狭窄约50%",
+    "血常规": "白细胞7.5×10^9/L，血红蛋白135g/L，血小板220×10^9/L",
+    "生化全项": "空腹血糖8.5mmol/L，糖化血红蛋白7.8%，总胆固醇6.0mmol/L，低密度脂蛋白3.8mmol/L",
+    "凝血功能": "PT 12秒，INR 1.0",
+    "心电图": "窦性心律，ST-T改变",
+    "心脏超声": "左房增大，左室壁增厚，EF 58%"
+  },
+  "discharge_medications": [
+    {"name": "阿司匹林", "dosage": "100mg", "frequency": "qd", "duration": "长期"},
+    {"name": "氯吡格雷", "dosage": "75mg", "frequency": "qd", "duration": "再服18天后停用"},
+    {"name": "阿托伐他汀", "dosage": "40mg", "frequency": "qn", "duration": "长期"},
+    {"name": "硝苯地平控释片", "dosage": "30mg", "frequency": "qd", "duration": ""},
+    {"name": "二甲双胍", "dosage": "0.5g", "frequency": "tid", "duration": ""},
+    {"name": "门冬胰岛素30", "dosage": "早12U晚8U", "frequency": "皮下注射", "duration": ""}
+  ],
+  "follow_up": "1个月后神经内科门诊复诊，复查头颅MRI、颈动脉超声"
+}

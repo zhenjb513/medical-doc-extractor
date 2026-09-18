@@ -1,0 +1,60 @@
+{
+  "document_type": "检验报告",
+  "report_type": "肾功能及相关检验",
+  "patient_info": {
+    "name": "孙丽",
+    "gender": "女",
+    "age": 50,
+    "department": "肾内科门诊",
+    "hospitalization_no": "MZ202406150056"
+  },
+  "sample_info": {
+    "sample_type": "静脉血",
+    "collection_time": "2024-06-15 07:30",
+    "receive_time": "2024-06-15 07:45",
+    "report_time": "2024-06-15 09:30"
+  },
+  "results": {
+    "CREA": {"value": "156", "unit": "μmol/L", "reference": "41-73 μmol/L", "abnormal": true, "direction": "↑"},
+    "UREA": {"value": "10.5", "unit": "mmol/L", "reference": "2.9-8.2 mmol/L", "abnormal": true, "direction": "↑"},
+    "UA": {"value": "480", "unit": "μmol/L", "reference": "155-357 μmol/L", "abnormal": true, "direction": "↑"},
+    "eGFR": {"value": "42", "unit": "ml/min/1.73m²", "reference": "≥90", "abnormal": true, "direction": "↓"},
+    "Cys_C": {"value": "1.85", "unit": "mg/L", "reference": "0.56-1.15 mg/L", "abnormal": true, "direction": "↑"},
+    "PRO": {"value": "2+", "unit": "", "reference": "阴性", "abnormal": true, "direction": "↑"},
+    "BLD": {"value": "1+", "unit": "", "reference": "阴性", "abnormal": true, "direction": "↑"},
+    "RBC_urine": {"value": "25", "unit": "/HP", "reference": "0-3/HP", "abnormal": true, "direction": "↑"},
+    "WBC_urine": {"value": "5", "unit": "/HP", "reference": "0-5/HP", "abnormal": false},
+    "ALT": {"value": "28", "unit": "U/L", "reference": "9-50 U/L", "abnormal": false},
+    "AST": {"value": "25", "unit": "U/L", "reference": "15-40 U/L", "abnormal": false},
+    "ALB": {"value": "35", "unit": "g/L", "reference": "40-55 g/L", "abnormal": true, "direction": "↓"},
+    "GLB": {"value": "38", "unit": "g/L", "reference": "20-40 g/L", "abnormal": false},
+    "K": {"value": "5.2", "unit": "mmol/L", "reference": "3.5-5.3 mmol/L", "abnormal": false},
+    "Na": {"value": "138", "unit": "mmol/L", "reference": "137-147 mmol/L", "abnormal": false},
+    "Cl": {"value": "102", "unit": "mmol/L", "reference": "99-110 mmol/L", "abnormal": false},
+    "Ca": {"value": "2.05", "unit": "mmol/L", "reference": "2.11-2.52 mmol/L", "abnormal": true, "direction": "↓"},
+    "P": {"value": "1.65", "unit": "mmol/L", "reference": "0.85-1.51 mmol/L", "abnormal": true, "direction": "↑"},
+    "WBC": {"value": "6.5", "unit": "×10^9/L", "reference": "3.5-9.5×10^9/L", "abnormal": false},
+    "RBC": {"value": "3.2", "unit": "×10^12/L", "reference": "3.8-5.1×10^12/L", "abnormal": true, "direction": "↓"},
+    "HGB": {"value": "95", "unit": "g/L", "reference": "115-150 g/L", "abnormal": true, "direction": "↓"},
+    "PLT": {"value": "180", "unit": "×10^9/L", "reference": "125-350×10^9/L", "abnormal": false},
+    "CRP": {"value": "8.5", "unit": "mg/L", "reference": "<10 mg/L", "abnormal": false},
+    "HbA1c": {"value": "6.5", "unit": "%", "reference": "4.0-6.0 %", "abnormal": true, "direction": "↑"},
+    "TC": {"value": "5.8", "unit": "mmol/L", "reference": "<5.2 mmol/L", "abnormal": true, "direction": "↑"}
+  },
+  "abnormal_items": [
+    {"item": "肌酐", "value": "156 μmol/L", "reference": "41-73 μmol/L", "direction": "↑", "note": "慢性肾脏病3期"},
+    {"item": "尿素", "value": "10.5 mmol/L", "reference": "2.9-8.2 mmol/L", "direction": "↑"},
+    {"item": "尿酸", "value": "480 μmol/L", "reference": "155-357 μmol/L", "direction": "↑"},
+    {"item": "估算肾小球滤过率", "value": "42 ml/min/1.73m²", "reference": "≥90", "direction": "↓", "note": "慢性肾脏病3期"},
+    {"item": "胱抑素C", "value": "1.85 mg/L", "reference": "0.56-1.15 mg/L", "direction": "↑"},
+    {"item": "尿蛋白", "value": "2+", "reference": "阴性", "direction": "↑"},
+    {"item": "尿潜血", "value": "1+", "reference": "阴性", "direction": "↑"},
+    {"item": "白蛋白", "value": "35 g/L", "reference": "40-55 g/L", "direction": "↓"},
+    {"item": "血钙", "value": "2.05 mmol/L", "reference": "2.11-2.52 mmol/L", "direction": "↓"},
+    {"item": "血磷", "value": "1.65 mmol/L", "reference": "0.85-1.51 mmol/L", "direction": "↑"},
+    {"item": "血红蛋白", "value": "95 g/L", "reference": "115-150 g/L", "direction": "↓", "note": "肾性贫血"},
+    {"item": "糖化血红蛋白", "value": "6.5 %", "reference": "4.0-6.0 %", "direction": "↑"},
+    {"item": "总胆固醇", "value": "5.8 mmol/L", "reference": "<5.2 mmol/L", "direction": "↑"}
+  ],
+  "summary": "异常项目汇总：1. 肾功能异常：肌酐、尿素、尿酸升高，eGFR 42ml/min，提示慢性肾脏病3期；2. 尿常规异常：尿蛋白2+，尿潜血1+；3. 电解质紊乱：低钙高磷；4. 肾性贫血：血红蛋白95g/L；5. 低白蛋白血症；6. 血脂异常、糖化血红蛋白偏高"
+}

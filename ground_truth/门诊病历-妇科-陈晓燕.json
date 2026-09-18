@@ -1,0 +1,53 @@
+{
+  "document_type": "门诊病历",
+  "patient_info": {
+    "name": "陈晓燕",
+    "gender": "女",
+    "age": 28,
+    "ethnicity": "汉",
+    "occupation": "教师",
+    "marital_status": "已婚",
+    "card_no": "MZ202406100078",
+    "department": "妇科门诊",
+    "visit_time": "2024-06-10 09:30",
+    "doctor": "周医生"
+  },
+  "chief_complaint": "体检发现子宫肌瘤1月，月经量增多2周",
+  "present_illness": "患者1月前单位体检行妇科B超发现子宫肌瘤，直径约3cm，无明显不适，未予重视。2周前开始出现月经量增多，较前增多约1/3，伴经期延长，由原来5天延长至7天，无痛经，无腹痛、发热、异常阴道出血。为求进一步诊治来我院门诊。",
+  "past_history": "否认高血压、糖尿病、心脏病史。否认肝炎、结核等传染病史。否认手术、外伤、输血史。否认食物、药物过敏史。",
+  "personal_history": "生于南京，久居本地，无疫区疫水接触史。无吸烟饮酒史。",
+  "menstrual_obstetric_history": "月经14岁初潮，周期28-30天，经期5天，量中等，无痛经。末次月经2024-05-25。26岁结婚，配偶体健。育有1子，3岁，体健。",
+  "family_history": "父母体健，否认家族性遗传病史。",
+  "physical_examination": {
+    "temperature": "36.5℃",
+    "pulse": "78次/分",
+    "respiration": "18次/分",
+    "blood_pressure": "110/70mmHg",
+    "gynecological": "子宫前位，如孕8周大小，质中，活动可，无压痛。双侧附件区未触及包块，无压痛。"
+  },
+  "auxiliary_examinations": [
+    {"item": "妇科B超", "date": "2024-05-20", "result": "子宫前壁肌瘤，大小约3.0×2.5cm，边界清，内膜厚0.8cm。双侧卵巢未见异常。"},
+    {"item": "血常规", "date": "2024-06-10", "result": "白细胞6.5×10^9/L，血红蛋白115g/L，血小板220×10^9/L。"},
+    {"item": "肿瘤标志物", "date": "2024-06-10", "result": "CA125 15U/ml，CEA 2.5ng/ml，AFP 3.2ng/ml。"}
+  ],
+  "preliminary_diagnosis": [
+    "子宫肌瘤（肌壁间）",
+    "轻度贫血"
+  ],
+  "treatment": {
+    "medications": [
+      {"name": "宫瘤消胶囊", "dosage": "4粒", "frequency": "tid", "timing": "口服，经期停用", "duration": ""},
+      {"name": "琥珀酸亚铁", "dosage": "0.1g", "frequency": "tid", "timing": "", "duration": "纠正贫血"}
+    ],
+    "lifestyle_advice": [
+      "避免含雌激素的保健品及食物",
+      "规律作息，避免熬夜",
+      "适当运动，保持心情舒畅"
+    ],
+    "follow_up": [
+      "服药3个月后门诊复诊",
+      "6个月后复查妇科B超",
+      "如出现月经淋漓不尽、腹痛、发热等不适，立即就诊"
+    ]
+  }
+}

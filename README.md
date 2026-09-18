@@ -1,4 +1,4 @@
-﻿# 医疗文档智能结构化抽取系统
+# 医疗文档智能结构化抽取系统
 
 > 基于 Spring AI + 大语言模型的医疗文档信息抽取系统，支持出院小结、检验报告、门诊病历、手术记录等多种医疗文档的自动结构化抽取，输出标准 JSON 格式并提供字段级准确率自动评估。
 
@@ -10,8 +10,8 @@
 
 ## 核心特性
 
-- 📄 **多格式文档解析**：PDF / Word / 图片 / 纯文本，自动检测扫描件并触发 OCR
-- 🔍 **智能 OCR**：Tesseract 中英文混合识别，图片预处理，质量评估，超时控制
+- 📄 **多格式文档解析**：PDF / Word（docx + HTML格式doc） / 图片（PNG/JPG） / 纯文本，自动检测扫描件并触发 OCR
+- 🔍 **智能 OCR**：Tesseract 中英文混合识别（chi_sim+eng），图片预处理，质量评估，超时控制
 - 🧠 **大模型信息抽取**：基于 Spring AI 的结构化输出，分类型抽取 Prompt 模板，字段级置信度评估
 - 💾 **持久化存储**：MySQL + JPA，抽取历史记录，结果查询
 - 📊 **准确率自动评估**：与 Ground Truth 对比，自动计算召回率 / 精确率 / F1 / 数值准确率 / 异常识别准确率
@@ -30,8 +30,8 @@
 | 数据库 | MySQL | 8.0+ |
 | ORM | Spring Data JPA + Hibernate | — |
 | PDF 解析 | Apache PDFBox | 3.0.2 |
-| Word 解析 | Apache POI | 5.2.5 |
-| OCR | Tesseract OCR | 5.3+ |
+| Word 解析 | Apache POI + HTML解析 | 5.2.5 |
+| OCR | Tesseract OCR | 5.4+ |
 | JSON 处理 | Jackson | — |
 | API 文档 | springdoc-openapi (Swagger UI) | 2.9.1 |
 | 构建工具 | Maven | 3.9+ |
@@ -50,28 +50,39 @@
 
 ---
 
-## 评估结果（基准测试）
+## 评估结果
 
-> 基于 7 份标准测试文档（3 份出院小结、2 份检验报告、1 份门诊病历、1 份手术记录）
+> 基于多格式测试文档（PDF / Word / PNG-OCR，覆盖4种文档类型）
+
+### 整体结果
 
 | 指标 | 数值 |
 |---|---|
-| **F1 值（综合）** | **79.4%** |
-| 字段召回率 | 83.7% |
-| 字段精确率 | 76.4% |
-| 数值准确率 | 100% |
-| 异常识别准确率 | 100% |
-| 诊断匹配率 | 100% |
-| 用药匹配率 | 100% |
+| **综合 F1 值** | **71.7%** |
+| 字段召回率 | 76.0% |
+| 字段精确率 | 68.7% |
+| 数值准确率 | **98.0%** |
+| 诊断匹配率 | **92.9%** |
+| 用药匹配率 | **100%** |
+
+### 按格式分组
+
+| 格式 | 样本数 | F1 值 | 说明 |
+|---|---|---|---|
+| **PDF** | 4 | **78.0%** | 标准PDF解析 |
+| **Word（HTML）** | 1 | **70.6%** | 支持HTML格式doc解析 |
+| **PNG（OCR）** | 2 | **59.7%** | Tesseract中英文混合识别 |
 
 ### 按文档类型分组
 
 | 文档类型 | 样本数 | F1 值 |
 |---|---|---|
-| 手术记录 | 1 | 88.2% |
-| 门诊病历 | 1 | 63.6% |
-| 出院小结 | 3 | 50.3% |
-| 检验报告 | 2 | 57.1% |
+| 手术记录 | 2 | **82.4%** |
+| 门诊病历 | 1 | **81.8%** |
+| 出院小结 | 2 | **70.6%** |
+| 检验报告 | 2 | **57.1%** |
+
+> 注：纯文本（TXT）基准测试 F1 值为 79.4%，数值/诊断/用药准确率均为100%
 
 ---
 
@@ -85,27 +96,48 @@ medical-doc-extractor/
 │   ├── 03-API接口文档.md
 │   ├── 04-代码结构说明.md
 │   └── 模拟数据说明.md
-├── sim_data/                       # 模拟测试文档（纯文本）
+├── sim_data/                       # 模拟测试文档（纯文本，14份）
 │   ├── 出院小结-心内科-张三.txt
 │   ├── 出院小结-呼吸科-李四.txt
 │   ├── 出院小结-普外科-王五.txt
+│   ├── 出院小结-呼吸科-刘梅.txt
+│   ├── 出院小结-消化科-王建国.txt
+│   ├── 出院小结-神经内科-赵强.txt
 │   ├── 检验报告-血常规-张三.txt
 │   ├── 检验报告-生化全项-李四.txt
+│   ├── 检验报告-内分泌-李红.txt
+│   ├── 检验报告-肾内科-孙丽.txt
 │   ├── 门诊病历-赵六.txt
-│   └── 手术记录-腹腔镜胆囊切除术-王五.txt
-├── ground_truth/                   # 标准答案 JSON（用于评估）
+│   ├── 门诊病历-妇科-陈晓燕.txt
+│   ├── 手术记录-腹腔镜胆囊切除术-王五.txt
+│   └── 手术记录-骨科-张伟.txt
+├── ground_truth/                   # 标准答案 JSON（用于评估，14份）
 │   ├── 出院小结-心内科-张三.json
 │   ├── 出院小结-呼吸科-李四.json
 │   ├── 出院小结-普外科-王五.json
+│   ├── 出院小结-呼吸科-刘梅.json
+│   ├── 出院小结-消化科-王建国.json
+│   ├── 出院小结-神经内科-赵强.json
 │   ├── 检验报告-血常规-张三.json
 │   ├── 检验报告-生化全项-李四.json
+│   ├── 检验报告-内分泌-李红.json
+│   ├── 检验报告-肾内科-孙丽.json
 │   ├── 门诊病历-赵六.json
-│   └── 手术记录-腹腔镜胆囊切除术-王五.json
-├── test_docs/                      # 多格式测试文档（PDF/Word/PNG）
+│   ├── 门诊病历-妇科-陈晓燕.json
+│   ├── 手术记录-腹腔镜胆囊切除术-王五.json
+│   └── 手术记录-骨科-张伟.json
+├── test_docs/                      # 多格式测试文档（PDF/Word/PNG，11份）
 │   ├── 出院小结-心内科-张三.pdf
-│   ├── 出院小结-心内科-张三.docx
-│   ├── 出院小结-心内科-张三.png
-│   └── ...（共12份，4类型×3格式）
+│   ├── 出院小结-呼吸科-刘梅.pdf
+│   ├── 出院小结-消化科-王建国.doc
+│   ├── 出院小结-神经内科-赵强.doc
+│   ├── 检验报告-血常规-张三.pdf
+│   ├── 检验报告-内分泌-李红.pdf
+│   ├── 检验报告-肾内科-孙丽.png
+│   ├── 门诊病历-赵六.pdf
+│   ├── 门诊病历-妇科-陈晓燕.pdf
+│   ├── 手术记录-腹腔镜胆囊切除术-王五.pdf
+│   └── 手术记录-骨科-张伟.png
 ├── sql/
 │   └── 01-create-tables.sql        # 建表脚本
 ├── src/main/java/com/hospital/extractor/
@@ -115,12 +147,12 @@ medical-doc-extractor/
 │   │   ├── ExtractionController.java
 │   │   └── EvaluationController.java
 │   ├── service/                   # 业务逻辑层
-│   │   ├── DocumentParserService.java       # 文档解析（PDF/Word/OCR）
+│   │   ├── DocumentParserService.java       # 文档解析（PDF/Word/HTML/OCR）
 │   │   ├── DocumentService.java             # 文档管理
 │   │   ├── ExtractionService.java           # ★ 核心：大模型信息抽取
 │   │   ├── EvaluationService.java           # ★ 核心：准确率评估
 │   │   ├── GroundTruthLoader.java           # 标准答案加载
-│   │   ├── OcrService.java                  # OCR 识别
+│   │   ├── OcrService.java                  # OCR 识别（Tesseract）
 │   │   ├── PromptTemplateService.java       # 抽取 Prompt 模板
 │   │   └── JsonValidationService.java       # JSON 结构校验
 │   ├── entity/                    # JPA 实体
@@ -147,9 +179,9 @@ medical-doc-extractor/
 |---|---|---|
 | JDK | 17+ | 推荐 21 |
 | Maven | 3.9+ | — |
-| MySQL | 8.0+ | — |
+| MySQL | 8.0+ | 数据库名：demoAI |
 | Tesseract OCR | 5.3+ | 需安装 `chi_sim`（简体中文）语言包 |
-| 阿里云百炼 DashScope API Key | — | [控制台申请](https://open.bigmodel.cn/) |
+| 阿里云百炼 DashScope API Key | — | [控制台申请](https://bailian.console.aliyun.com/) |
 
 ### 2. 数据库准备
 
@@ -166,6 +198,9 @@ CREATE DATABASE IF NOT EXISTS demoAI
 编辑 `src/main/resources/application.yml`：
 
 ```yaml
+server:
+  port: 8081
+
 spring:
   datasource:
     url: jdbc:mysql://localhost:3306/demoAI?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
@@ -173,9 +208,8 @@ spring:
     password: your-password
 
   ai:
-    openai:
+    dashscope:
       api-key: your-dashscope-api-key
-      base-url: https://dashscope.aliyuncs.com/api/v1
       chat:
         options:
           model: qwen-plus
@@ -183,14 +217,15 @@ spring:
 
 app:
   ocr:
-    tesseract-path: C:/Program Files/Tesseract-OCR/tesseract.exe
-    tessdata-dir: C:/Program Files/Tesseract-OCR/tessdata
+    tesseract-path: D:/Program Files/Tesseract-OCR/tesseract.exe
+    tessdata-dir: D:/Program Files/Tesseract-OCR/tessdata
+    language: chi_sim+eng
 ```
 
 ### 4. 启动应用
 
 ```bash
-mvn spring-boot:run -Dfile.encoding=UTF-8
+mvn spring-boot:run
 ```
 
 启动成功后：
@@ -244,7 +279,7 @@ mvn spring-boot:run -Dfile.encoding=UTF-8
 | POST | `/batch` | 批量评估 |
 | GET | `/history` | 评估历史列表 |
 | GET | `/document/{documentId}` | 按文档查询评估结果 |
-| GET | `/summary` | 按文档类型分组汇总评估结果 |
+| GET | `/summary` | 按文档类型/格式分组汇总评估结果 |
 
 > 所有接口统一返回格式：`{ "code": 200, "message": "...", "data": {...} }`
 
@@ -253,7 +288,7 @@ mvn spring-boot:run -Dfile.encoding=UTF-8
 ## 核心工作流程
 
 ```
-文档上传 → 文档解析(PDF/Word/OCR) → 文本质量评估 → 
+文档上传 → 文档解析(PDF/Word/HTML/OCR) → 文本质量评估 → 
 Prompt模板匹配(按文档类型) → 大模型结构化抽取 → 
 JSON校验 + 置信度计算 → 结果持久化 → 
 (可选) Ground Truth 对比评估 → 生成准确率报告
@@ -286,8 +321,14 @@ A: 确认阿里云百炼 DashScope API Key 已正确配置。
 **Q: OCR 报 `tesseract not found`？**
 A: 安装 Tesseract OCR 5.3+，并在 `application.yml` 中配置正确的 `tesseract-path` 和 `tessdata-dir`。
 
+**Q: OCR 识别中文乱码或为空？**
+A: 确认已安装简体中文语言包 `chi_sim.traineddata`，并放到 `tessdata-dir` 指定的目录。
+
+**Q: Word 文档解析为空？**
+A: 本系统支持 `.docx`（真正的 Word 格式）和 HTML 格式的 `.doc` 文件。如果是旧版二进制 `.doc` 格式，请先转换为 `.docx` 或 HTML 格式。
+
 **Q: 如何切换其他大模型？**
-A: 修改 `spring.ai.dashscope.chat.options.model`，如需切换其他厂商（如通义千问、豆包等），引入对应 Spring AI starter 并替换配置即可。
+A: 修改 `spring.ai.dashscope.chat.options.model`，如需切换其他厂商（如豆包、文心一言等），引入对应 Spring AI starter 并替换配置即可。
 
 **Q: 评估结果如何计算的？**
 A: 系统加载 `ground_truth/` 目录下的标准答案 JSON，与大模型抽取结果逐字段对比，计算召回率、精确率、F1 等指标。支持字段名模糊匹配、字符串相似度匹配、子串匹配等多种匹配策略。

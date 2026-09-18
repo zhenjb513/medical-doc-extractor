@@ -1,0 +1,47 @@
+{
+  "document_type": "出院小结",
+  "patient_info": {
+    "name": "刘梅",
+    "gender": "女",
+    "age": 55,
+    "ethnicity": "汉",
+    "hospitalization_no": "ZY202405100234",
+    "department": "呼吸与危重症医学科",
+    "bed_no": "12",
+    "admission_date": "2024-05-10",
+    "discharge_date": "2024-05-24",
+    "hospital_days": 14
+  },
+  "chief_complaint": "反复咳嗽咳痰8年，加重伴气促5天",
+  "admission_diagnosis": [
+    "慢性阻塞性肺疾病急性加重期",
+    "II型呼吸衰竭",
+    "慢性肺源性心脏病（代偿期）",
+    "社区获得性肺炎"
+  ],
+  "discharge_diagnosis": [
+    "慢性阻塞性肺疾病急性加重期",
+    "II型呼吸衰竭（已纠正）",
+    "慢性肺源性心脏病（代偿期）",
+    "社区获得性肺炎（肺炎链球菌）"
+  ],
+  "key_examinations": {
+    "血常规": "白细胞12.5×10^9/L，中性粒细胞百分比85%，血红蛋白140g/L，血小板230×10^9/L",
+    "C反应蛋白": "52mg/L（升高）",
+    "降钙素原": "0.42ng/ml（轻度升高）",
+    "血气分析（未吸氧）": "pH 7.37，PaO2 60mmHg，PaCO2 50mmHg，HCO3- 27mmol/L",
+    "肺功能": "FEV1/FVC 52%，FEV1占预计值45%（重度阻塞性通气功能障碍）",
+    "胸部CT": "慢性支气管炎、肺气肿表现，双肺散在炎症，以双下肺为主",
+    "心电图": "窦性心律，肺型P波，电轴右偏",
+    "痰培养": "肺炎链球菌（对青霉素、头孢曲松敏感）"
+  },
+  "discharge_medications": [
+    {"name": "布地奈德福莫特罗粉吸入剂", "dosage": "1吸", "frequency": "bid", "duration": "长期"},
+    {"name": "噻托溴铵粉吸入剂", "dosage": "1吸", "frequency": "qd", "duration": "长期"},
+    {"name": "泼尼松", "dosage": "10mg", "frequency": "qd", "duration": "1周后停药"},
+    {"name": "茶碱缓释片", "dosage": "0.2g", "frequency": "bid", "duration": ""},
+    {"name": "氨溴索", "dosage": "30mg", "frequency": "tid", "duration": ""},
+    {"name": "钙尔奇D", "dosage": "1片", "frequency": "qd", "duration": "预防激素骨质疏松"}
+  ],
+  "follow_up": "1个月后门诊复查肺功能、胸部CT"
+}
