@@ -47,3 +47,6 @@ logs/
 
 ### Uploads ###
 uploads/
+
+### Local Config (secrets) ###
+**/application-local.yml

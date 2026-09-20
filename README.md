@@ -95,41 +95,52 @@ graph TB
 ## 核心处理流程
 
 ```mermaid
-flowchart LR
+%%{init: {'theme':'base', 'themeVariables': { 'fontSize': '20px', 'fontFamily': 'Microsoft YaHei, SimHei, sans-serif', 'primaryColor': '#f0f7ff', 'primaryTextColor': '#263238', 'primaryBorderColor': '#607d8b', 'lineColor': '#546e7a' }, 'flowchart': { 'curve': 'basis', 'nodeSpacing': 55, 'rankSpacing': 70, 'useMaxWidth': true, 'htmlLabels': true }}}%%
+flowchart TB
     A[上传文档] --> B{文件格式}
-    B -->|PDF| C[PDFBox文本提取]
-    B -->|Word| D[POI/HTML解析]
-    B -->|PNG/JPG| E[Tesseract OCR]
+    B -->|PDF| C[PDFBox<br/>文本提取]
+    B -->|Word| D[POI<br/>HTML解析]
+    B -->|PNG/JPG| E[Tesseract<br/>OCR]
     B -->|TXT| F[多编码检测]
     
     C --> G{扫描件?}
     G -->|是| E
-    G -->|否| H[文档类型自动识别]
+    G -->|否| H[文档类型<br/>自动识别]
     
     D --> H
     E --> H
     F --> H
     
     H --> I{文档类型}
-    I -->|出院小结| J1[出院小结Prompt模板]
-    I -->|检验报告| J2[检验报告Prompt模板]
-    I -->|门诊病历| J3[门诊病历Prompt模板]
-    I -->|手术记录| J4[手术记录Prompt模板]
+    I -->|出院小结| J1[出院小结<br/>Prompt模板]
+    I -->|检验报告| J2[检验报告<br/>Prompt模板]
+    I -->|门诊病历| J3[门诊病历<br/>Prompt模板]
+    I -->|手术记录| J4[手术记录<br/>Prompt模板]
     
-    J1 --> K[调用大模型抽取]
+    J1 --> K[调用大模型<br/>抽取]
     J2 --> K
     J3 --> K
     J4 --> K
     
-    K --> L[JSON结构化输出]
-    L --> M[存储到MySQL]
-    M --> N[前端展示结果]
+    K --> L[JSON<br/>结构化输出]
+    L --> M[存储到<br/>MySQL]
+    M --> N[前端<br/>展示结果]
     
-    O[标准答案 ground_truth] --> P[批量评估]
+    O[标准答案<br/>ground_truth] --> P[批量评估]
     M --> P
-    P --> Q[F1/召回率/精确率]
+    P --> Q[F1/召回率<br/>精确率]
 
-    style AI层 fill:#e8f5e9
+    classDef process fill:#f0f7ff,stroke:#607d8b,stroke-width:2px,color:#263238,font-weight:bold
+    classDef decision fill:#fff8e6,stroke:#bcaaa4,stroke-width:2px,color:#263238,font-weight:bold
+    classDef terminal fill:#f1f8f4,stroke:#81c784,stroke-width:2px,color:#263238,font-weight:bold
+    classDef ai fill:#f5f0ff,stroke:#ba68c8,stroke-width:2px,color:#263238,font-weight:bold
+
+    class A,C,D,E,F,H,J1,J2,J3,J4,L,N,O process
+    class B,G,I decision
+    class M,P,Q terminal
+    class K ai
+
+    linkStyle default stroke-width:2.5px,stroke:#546e7a,color:#37474f,font-weight:bold
 ```
 
 ---
