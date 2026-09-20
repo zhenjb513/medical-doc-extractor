@@ -20,6 +20,120 @@
 
 ---
 
+## 系统架构图
+
+```mermaid
+graph TB
+    subgraph 用户层
+        A[医疗风格Web前端]
+        B[REST API / Swagger]
+    end
+
+    subgraph 应用层 [Spring Boot 3.5]
+        C[文档上传 Controller]
+        D[抽取 Controller]
+        E[评估 Controller]
+        F[文档解析服务]
+        G[OCR服务]
+        H[Prompt模板服务]
+        I[抽取服务]
+        J[评估服务]
+        K[数据持久层 JPA]
+    end
+
+    subgraph AI层 [Spring AI 1.1]
+        L[阿里云百炼 DashScope]
+        M[qwen-plus 大模型]
+        N[结构化输出约束]
+    end
+
+    subgraph 数据层
+        O[(MySQL 8.0<br/>demoAI)]
+        P[文件存储<br/>uploads/]
+        Q[标准答案库<br/>ground_truth/]
+    end
+
+    %% 用户层到应用层
+    A -->|上传文档/触发抽取| C
+    A -->|查看抽取结果| D
+    A -->|查看评估报告| E
+    B --> C
+    B --> D
+    B --> E
+
+    %% 应用层内部
+    C -->|文件保存| P
+    C -->|解析文本| F
+    D -->|触发抽取| F
+    F --> G
+    F --> H
+    H --> I
+    I --> L
+    E --> J
+    J -->|读取标准答案| Q
+    J -->|读取抽取结果| K
+
+    %% AI层
+    L --> M
+    M --> N
+
+    %% 数据持久化
+    I -->|保存抽取结果| K
+    K --> O
+
+    %% 连线样式：粗线
+    linkStyle default stroke-width:3px,stroke:#666
+
+    style 用户层 fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
+    style 应用层 fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
+    style AI层 fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
+    style 数据层 fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+```
+
+---
+
+## 核心处理流程
+
+```mermaid
+flowchart LR
+    A[上传文档] --> B{文件格式}
+    B -->|PDF| C[PDFBox文本提取]
+    B -->|Word| D[POI/HTML解析]
+    B -->|PNG/JPG| E[Tesseract OCR]
+    B -->|TXT| F[多编码检测]
+    
+    C --> G{扫描件?}
+    G -->|是| E
+    G -->|否| H[文档类型自动识别]
+    
+    D --> H
+    E --> H
+    F --> H
+    
+    H --> I{文档类型}
+    I -->|出院小结| J1[出院小结Prompt模板]
+    I -->|检验报告| J2[检验报告Prompt模板]
+    I -->|门诊病历| J3[门诊病历Prompt模板]
+    I -->|手术记录| J4[手术记录Prompt模板]
+    
+    J1 --> K[调用大模型抽取]
+    J2 --> K
+    J3 --> K
+    J4 --> K
+    
+    K --> L[JSON结构化输出]
+    L --> M[存储到MySQL]
+    M --> N[前端展示结果]
+    
+    O[标准答案 ground_truth] --> P[批量评估]
+    M --> P
+    P --> Q[F1/召回率/精确率]
+
+    style AI层 fill:#e8f5e9
+```
+
+---
+
 ## 技术栈
 
 | 类别 | 技术 | 版本 |
