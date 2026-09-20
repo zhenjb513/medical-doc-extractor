@@ -23,25 +23,26 @@
 ## 系统架构图
 
 ```mermaid
+%%{init: {'theme':'base', 'themeVariables': { 'fontSize': '14px', 'fontFamily': 'Microsoft YaHei, SimHei, sans-serif', 'primaryColor': '#f0f7ff', 'primaryTextColor': '#263238', 'primaryBorderColor': '#607d8b', 'lineColor': '#546e7a' }, 'flowchart': { 'curve': 'basis', 'nodeSpacing': 35, 'rankSpacing': 40, 'useMaxWidth': true, 'htmlLabels': true }}}%%
 graph TB
     subgraph 用户层
         A[医疗风格Web前端]
         B[REST API / Swagger]
     end
 
-    subgraph 应用层 [Spring Boot 3.5]
+    subgraph 应用层 Spring Boot 3.5
         C[文档上传 Controller]
         D[抽取 Controller]
         E[评估 Controller]
         F[文档解析服务]
-        G[OCR服务]
-        H[Prompt模板服务]
+        G[OCR 服务]
+        H[Prompt 模板服务]
         I[抽取服务]
         J[评估服务]
         K[数据持久层 JPA]
     end
 
-    subgraph AI层 [Spring AI 1.1]
+    subgraph AI层 Spring AI 1.1
         L[阿里云百炼 DashScope]
         M[qwen-plus 大模型]
         N[结构化输出约束]
@@ -49,11 +50,10 @@ graph TB
 
     subgraph 数据层
         O[(MySQL 8.0<br/>demoAI)]
-        P[文件存储<br/>uploads/]
-        Q[标准答案库<br/>ground_truth/]
+        P[文件存储 uploads/]
+        Q[标准答案库 ground_truth/]
     end
 
-    %% 用户层到应用层
     A -->|上传文档/触发抽取| C
     A -->|查看抽取结果| D
     A -->|查看评估报告| E
@@ -61,7 +61,6 @@ graph TB
     B --> D
     B --> E
 
-    %% 应用层内部
     C -->|文件保存| P
     C -->|解析文本| F
     D -->|触发抽取| F
@@ -73,21 +72,23 @@ graph TB
     J -->|读取标准答案| Q
     J -->|读取抽取结果| K
 
-    %% AI层
     L --> M
     M --> N
 
-    %% 数据持久化
     I -->|保存抽取结果| K
     K --> O
 
-    %% 连线样式：粗线
-    linkStyle default stroke-width:3px,stroke:#666
+    classDef layerUser fill:#e3f2fd,stroke:#607d8b,stroke-width:1px,color:#263238
+    classDef layerApp fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1px,color:#263238
+    classDef layerAI fill:#e8f5e9,stroke:#388e3c,stroke-width:1px,color:#263238
+    classDef layerData fill:#fff3e0,stroke:#f57c00,stroke-width:1px,color:#263238
 
-    style 用户层 fill:#e3f2fd,stroke:#1976d2,stroke-width:2px
-    style 应用层 fill:#f3e5f5,stroke:#7b1fa2,stroke-width:2px
-    style AI层 fill:#e8f5e9,stroke:#388e3c,stroke-width:2px
-    style 数据层 fill:#fff3e0,stroke:#f57c00,stroke-width:2px
+    class A,B layerUser
+    class C,D,E,F,G,H,I,J,K layerApp
+    class L,M,N layerAI
+    class O,P,Q layerData
+
+    linkStyle default stroke-width:1.5px,stroke:#546e7a,color:#37474f
 ```
 
 ---
@@ -95,52 +96,52 @@ graph TB
 ## 核心处理流程
 
 ```mermaid
-%%{init: {'theme':'base', 'themeVariables': { 'fontSize': '20px', 'fontFamily': 'Microsoft YaHei, SimHei, sans-serif', 'primaryColor': '#f0f7ff', 'primaryTextColor': '#263238', 'primaryBorderColor': '#607d8b', 'lineColor': '#546e7a' }, 'flowchart': { 'curve': 'basis', 'nodeSpacing': 55, 'rankSpacing': 70, 'useMaxWidth': true, 'htmlLabels': true }}}%%
+%%{init: {'theme':'base', 'themeVariables': { 'fontSize': '14px', 'fontFamily': 'Microsoft YaHei, SimHei, sans-serif', 'primaryColor': '#f0f7ff', 'primaryTextColor': '#263238', 'primaryBorderColor': '#607d8b', 'lineColor': '#546e7a' }, 'flowchart': { 'curve': 'basis', 'nodeSpacing': 35, 'rankSpacing': 45, 'useMaxWidth': true, 'htmlLabels': true }}}%%
 flowchart TB
     A[上传文档] --> B{文件格式}
-    B -->|PDF| C[PDFBox<br/>文本提取]
-    B -->|Word| D[POI<br/>HTML解析]
-    B -->|PNG/JPG| E[Tesseract<br/>OCR]
+    B -->|PDF| C[PDFBox 文本提取]
+    B -->|Word| D[POI HTML 解析]
+    B -->|PNG/JPG| E[Tesseract OCR]
     B -->|TXT| F[多编码检测]
     
     C --> G{扫描件?}
     G -->|是| E
-    G -->|否| H[文档类型<br/>自动识别]
+    G -->|否| H[文档类型自动识别]
     
     D --> H
     E --> H
     F --> H
     
     H --> I{文档类型}
-    I -->|出院小结| J1[出院小结<br/>Prompt模板]
-    I -->|检验报告| J2[检验报告<br/>Prompt模板]
-    I -->|门诊病历| J3[门诊病历<br/>Prompt模板]
-    I -->|手术记录| J4[手术记录<br/>Prompt模板]
+    I -->|出院小结| J1[出院小结 Prompt]
+    I -->|检验报告| J2[检验报告 Prompt]
+    I -->|门诊病历| J3[门诊病历 Prompt]
+    I -->|手术记录| J4[手术记录 Prompt]
     
-    J1 --> K[调用大模型<br/>抽取]
+    J1 --> K[调用大模型抽取]
     J2 --> K
     J3 --> K
     J4 --> K
     
-    K --> L[JSON<br/>结构化输出]
-    L --> M[存储到<br/>MySQL]
-    M --> N[前端<br/>展示结果]
+    K --> L[JSON 结构化输出]
+    L --> M[存储到 MySQL]
+    M --> N[前端展示结果]
     
-    O[标准答案<br/>ground_truth] --> P[批量评估]
+    O[标准答案 ground_truth] --> P[批量评估]
     M --> P
-    P --> Q[F1/召回率<br/>精确率]
+    P --> Q[F1 / 召回率 / 精确率]
 
-    classDef process fill:#f0f7ff,stroke:#607d8b,stroke-width:2px,color:#263238,font-weight:bold
-    classDef decision fill:#fff8e6,stroke:#bcaaa4,stroke-width:2px,color:#263238,font-weight:bold
-    classDef terminal fill:#f1f8f4,stroke:#81c784,stroke-width:2px,color:#263238,font-weight:bold
-    classDef ai fill:#f5f0ff,stroke:#ba68c8,stroke-width:2px,color:#263238,font-weight:bold
+    classDef process fill:#f0f7ff,stroke:#607d8b,stroke-width:1px,color:#263238
+    classDef decision fill:#fff8e6,stroke:#bcaaa4,stroke-width:1px,color:#263238
+    classDef terminal fill:#f1f8f4,stroke:#81c784,stroke-width:1px,color:#263238
+    classDef ai fill:#f5f0ff,stroke:#ba68c8,stroke-width:1px,color:#263238
 
     class A,C,D,E,F,H,J1,J2,J3,J4,L,N,O process
     class B,G,I decision
     class M,P,Q terminal
     class K ai
 
-    linkStyle default stroke-width:2.5px,stroke:#546e7a,color:#37474f,font-weight:bold
+    linkStyle default stroke-width:1.5px,stroke:#546e7a,color:#37474f
 ```
 
 ---
