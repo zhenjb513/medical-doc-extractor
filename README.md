@@ -1,3 +1,5 @@
+<style>p, li, td, th, blockquote, ol, ul { font-size: 17px; line-height: 1.75; } pre { font-size: 15px; } td, th { padding: 6px 12px; }</style>
+
 # 医疗文档智能结构化抽取系统
 
 > 基于 Spring AI + 大语言模型的医疗文档信息抽取系统，支持出院小结、检验报告、门诊病历、手术记录等多种医疗文档的自动结构化抽取，输出标准 JSON 格式并提供字段级准确率自动评估。
@@ -23,7 +25,7 @@
 ## 系统架构图
 
 ```mermaid
-%%{init: {'theme':'base', 'themeVariables': { 'fontSize': '14px', 'fontFamily': 'Microsoft YaHei, SimHei, sans-serif', 'primaryColor': '#f0f7ff', 'primaryTextColor': '#263238', 'primaryBorderColor': '#607d8b', 'lineColor': '#546e7a' }, 'flowchart': { 'curve': 'basis', 'nodeSpacing': 35, 'rankSpacing': 40, 'useMaxWidth': true, 'htmlLabels': true }}}%%
+%%{init: {'theme':'base', 'themeVariables': { 'fontSize': '16px', 'fontFamily': 'Microsoft YaHei, SimHei, sans-serif', 'primaryColor': '#f0f7ff', 'primaryTextColor': '#263238', 'primaryBorderColor': '#607d8b', 'lineColor': '#546e7a' }, 'flowchart': { 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 50, 'useMaxWidth': true, 'htmlLabels': true }}}%%
 graph TB
     subgraph 用户层
         A[医疗风格Web前端]
@@ -78,17 +80,17 @@ graph TB
     I -->|保存抽取结果| K
     K --> O
 
-    classDef layerUser fill:#e3f2fd,stroke:#607d8b,stroke-width:1px,color:#263238
-    classDef layerApp fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1px,color:#263238
-    classDef layerAI fill:#e8f5e9,stroke:#388e3c,stroke-width:1px,color:#263238
-    classDef layerData fill:#fff3e0,stroke:#f57c00,stroke-width:1px,color:#263238
+    classDef layerUser fill:#e3f2fd,stroke:#607d8b,stroke-width:1.5px,color:#263238
+    classDef layerApp fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1.5px,color:#263238
+    classDef layerAI fill:#e8f5e9,stroke:#388e3c,stroke-width:1.5px,color:#263238
+    classDef layerData fill:#fff3e0,stroke:#f57c00,stroke-width:1.5px,color:#263238
 
     class A,B layerUser
     class C,D,E,F,G,H,I,J,K layerApp
     class L,M,N layerAI
     class O,P,Q layerData
 
-    linkStyle default stroke-width:1.5px,stroke:#546e7a,color:#37474f
+    linkStyle default stroke-width:2px,stroke:#546e7a,color:#37474f
 ```
 
 ---
@@ -96,52 +98,52 @@ graph TB
 ## 核心处理流程
 
 ```mermaid
-%%{init: {'theme':'base', 'themeVariables': { 'fontSize': '14px', 'fontFamily': 'Microsoft YaHei, SimHei, sans-serif', 'primaryColor': '#f0f7ff', 'primaryTextColor': '#263238', 'primaryBorderColor': '#607d8b', 'lineColor': '#546e7a' }, 'flowchart': { 'curve': 'basis', 'nodeSpacing': 35, 'rankSpacing': 45, 'useMaxWidth': true, 'htmlLabels': true }}}%%
+%%{init: {'theme':'base', 'themeVariables': { 'fontSize': '16px', 'fontFamily': 'Microsoft YaHei, SimHei, sans-serif', 'primaryColor': '#f0f7ff', 'primaryTextColor': '#263238', 'primaryBorderColor': '#607d8b', 'lineColor': '#546e7a' }, 'flowchart': { 'curve': 'basis', 'nodeSpacing': 40, 'rankSpacing': 55, 'useMaxWidth': true, 'htmlLabels': true }}}%%
 flowchart TB
     A[上传文档] --> B{文件格式}
-    B -->|PDF| C[PDFBox 文本提取]
-    B -->|Word| D[POI HTML 解析]
-    B -->|PNG/JPG| E[Tesseract OCR]
+    B -->|PDF| C[PDFBox<br/>文本提取]
+    B -->|Word| D[POI<br/>HTML解析]
+    B -->|PNG/JPG| E[Tesseract<br/>OCR]
     B -->|TXT| F[多编码检测]
     
     C --> G{扫描件?}
     G -->|是| E
-    G -->|否| H[文档类型自动识别]
+    G -->|否| H[文档类型<br/>自动识别]
     
     D --> H
     E --> H
     F --> H
     
     H --> I{文档类型}
-    I -->|出院小结| J1[出院小结 Prompt]
-    I -->|检验报告| J2[检验报告 Prompt]
-    I -->|门诊病历| J3[门诊病历 Prompt]
-    I -->|手术记录| J4[手术记录 Prompt]
+    I -->|出院小结| J1[出院小结<br/>Prompt]
+    I -->|检验报告| J2[检验报告<br/>Prompt]
+    I -->|门诊病历| J3[门诊病历<br/>Prompt]
+    I -->|手术记录| J4[手术记录<br/>Prompt]
     
-    J1 --> K[调用大模型抽取]
+    J1 --> K[调用大模型<br/>抽取]
     J2 --> K
     J3 --> K
     J4 --> K
     
-    K --> L[JSON 结构化输出]
-    L --> M[存储到 MySQL]
-    M --> N[前端展示结果]
+    K --> L[JSON<br/>结构化输出]
+    L --> M[存储到<br/>MySQL]
+    M --> N[前端<br/>展示结果]
     
-    O[标准答案 ground_truth] --> P[批量评估]
+    O[标准答案库<br/>标注数据] --> P[批量评估]
     M --> P
-    P --> Q[F1 / 召回率 / 精确率]
+    P --> Q[F1/召回率<br/>精确率]
 
-    classDef process fill:#f0f7ff,stroke:#607d8b,stroke-width:1px,color:#263238
-    classDef decision fill:#fff8e6,stroke:#bcaaa4,stroke-width:1px,color:#263238
-    classDef terminal fill:#f1f8f4,stroke:#81c784,stroke-width:1px,color:#263238
-    classDef ai fill:#f5f0ff,stroke:#ba68c8,stroke-width:1px,color:#263238
+    classDef process fill:#f0f7ff,stroke:#607d8b,stroke-width:1.5px,color:#263238
+    classDef decision fill:#fff8e6,stroke:#bcaaa4,stroke-width:1.5px,color:#263238
+    classDef terminal fill:#f1f8f4,stroke:#81c784,stroke-width:1.5px,color:#263238
+    classDef ai fill:#f5f0ff,stroke:#ba68c8,stroke-width:1.5px,color:#263238
 
     class A,C,D,E,F,H,J1,J2,J3,J4,L,N,O process
     class B,G,I decision
     class M,P,Q terminal
     class K ai
 
-    linkStyle default stroke-width:1.5px,stroke:#546e7a,color:#37474f
+    linkStyle default stroke-width:2px,stroke:#546e7a,color:#37474f
 ```
 
 ---
