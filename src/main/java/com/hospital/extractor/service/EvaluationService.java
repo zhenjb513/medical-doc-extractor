@@ -49,6 +49,24 @@ public class EvaluationService {
     private static final Pattern NUMBER_PATTERN = Pattern.compile("\\d+(?:\\.\\d+)?");
     /** 阴阳性与升降标记：这些是硬事实，写反了不能靠"大部分字都对"过关 */
     private static final Pattern FACT_MARKER_PATTERN = Pattern.compile("阳性|阴性|↑|↓|\\([+-＋－]\\)");
+    /**
+     * 分级/分度/分期：NYHA III级、Ⅱ度烧伤、高血压2级、心功能四级。
+     * 罗马数字没有阿拉伯数字，躲得过数字校验；"II"又是"III"的子串，躲得过逐字包含，
+     * 所以单独把"数值+级/度/期"抠出来比。
+     */
+    private static final Pattern GRADE_PATTERN = Pattern.compile(
+            "(\\d+|[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]|[IVXLC]+|[一二三四五六七八九十]+)([级度期])", Pattern.CASE_INSENSITIVE);
+    /** 分级数值的不同写法折成同一个数，免得"II级"和"2级"被判成分级不同 */
+    private static final Map<String, Integer> GRADE_VALUES = Map.ofEntries(
+            Map.entry("I", 1), Map.entry("II", 2), Map.entry("III", 3), Map.entry("IV", 4),
+            Map.entry("V", 5), Map.entry("VI", 6), Map.entry("VII", 7), Map.entry("VIII", 8),
+            Map.entry("IX", 9), Map.entry("X", 10),
+            Map.entry("Ⅰ", 1), Map.entry("Ⅱ", 2), Map.entry("Ⅲ", 3), Map.entry("Ⅳ", 4),
+            Map.entry("Ⅴ", 5), Map.entry("Ⅵ", 6), Map.entry("Ⅶ", 7), Map.entry("Ⅷ", 8),
+            Map.entry("Ⅸ", 9), Map.entry("Ⅹ", 10),
+            Map.entry("一", 1), Map.entry("二", 2), Map.entry("三", 3), Map.entry("四", 4),
+            Map.entry("五", 5), Map.entry("六", 6), Map.entry("七", 7), Map.entry("八", 8),
+            Map.entry("九", 9), Map.entry("十", 10));
 
     @Autowired
     private DocumentRepository documentRepository;
@@ -440,10 +458,12 @@ public class EvaluationService {
      * 3) 两边都写了剂量且剂量不同 → 错（丙泊酚120mg≠丙泊酚200mg）
      * 4) 剥掉括注/剂量/剂型后缀后核心名相同 → 对（头孢呋辛钠1.5g（术前30分钟静滴）＝头孢呋辛钠1.5g，
      *    阿莫西林＝阿莫西林胶囊；只写半截的"阿莫西林"对不上"阿莫西林克拉维酸钾"）
-     * 5) 事实校验：标准答案里的数字（化验值、时间、剂量）和阴阳性/升降标记，
+     * 5) 事实校验：标准答案里的数字（化验值、时间、剂量）、阴阳性/升降标记，以及分级
+     *    （NYHA III级、Ⅱ度烧伤、高血压2级，罗马/汉字/阿拉伯写法先折成同一个数），
      *    抽取结果里必须都在；少一个就直接判错，不进相似度通道
-     * 6) 字符二元组相似度 ≥ 0.85 → 对（只放过错一个字、多一个空格这类差别）
-     * 7) 长度般配、不算短词条，且标准答案里的字在抽取结果里一个都没缺时，
+     * 6) 剥掉分级写法后两边一模一样 → 对（"心功能II级"＝"心功能2级"＝"心功能二级"）
+     * 7) 字符二元组相似度 ≥ 0.85 → 对（只放过错一个字、多一个空格这类差别）
+     * 8) 长度般配、不算短词条，且标准答案里的字在抽取结果里一个都没缺时，
      *    按字符信息覆盖率 ≥ 0.55 判（模型把话说长、换个说法的情形）；缺一个字就直接否，
      *    "斜疝→直疝"这种单字替换进不了这条
      */
@@ -463,6 +483,9 @@ public class EvaluationService {
 
         if (!coversAll(numberTokens(gt), numberTokens(ext))) return false;
         if (!coversAll(factMarkers(gt), factMarkers(ext))) return false;
+        if (!coversAll(gradeTokens(gt), gradeTokens(ext))) return false;
+        // 分级写法不同（II级 / 2级 / 二级）不算两个级别：把分级片段换成同一个占位符后一模一样就放行
+        if (gradeSkeleton(gt).equals(gradeSkeleton(ext))) return true;
 
         if (calculateSimilarity(gt, ext) >= ENTITY_SIMILARITY_THRESHOLD) return true;
 
@@ -491,6 +514,25 @@ public class EvaluationService {
             out.add(m.group());
         }
         return out;
+    }
+
+    /**
+     * 抠出"分级/分度/分期"（NYHA III级、Ⅱ度烧伤、高血压2级），先把罗马数字和汉字数字
+     * 折成阿拉伯数字再比，这样 II级 与 2级 算同一个级别、II级 与 III级 算两个级别。
+     */
+    private List<String> gradeTokens(String s) {
+        List<String> out = new ArrayList<>();
+        Matcher m = GRADE_PATTERN.matcher(s);
+        while (m.find()) {
+            Integer v = GRADE_VALUES.get(m.group(1).toUpperCase(Locale.ROOT));
+            out.add((v == null ? m.group(1) : String.valueOf(v)) + m.group(2));
+        }
+        return out;
+    }
+
+    /** 把分级片段换成占位符，剩下的一模一样就说明只差"级"的写法 */
+    private String gradeSkeleton(String s) {
+        return GRADE_PATTERN.matcher(s).replaceAll("#");
     }
 
     /** 阴阳性、上下箭头这类"硬事实"标记 */
