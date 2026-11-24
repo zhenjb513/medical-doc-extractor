@@ -658,10 +658,12 @@ public class EvaluationService {
     }
 
     /**
-     * 计算精确率
+     * 计算精确率：抽取结果里参与比较的字段中，有多少是标准答案里就有的
+     * 分母只数参与比较的字段——document_type 在上面两个循环里都被跳过、根本不判定，
+     * 算进分母会让"照抄标准答案"也到不了 100%
      */
     private Double calculatePrecision(Map<String, Object> extracted, Map<String, Object> groundTruth) {
-        int extFields = extracted.size();
+        int extFields = 0;
         int matchedFields = 0;
 
         Map<String, String> fuzzyKeyMap = buildFuzzyKeyMap(groundTruth.keySet());
@@ -669,6 +671,7 @@ public class EvaluationService {
         for (Map.Entry<String, Object> extEntry : extracted.entrySet()) {
             String key = extEntry.getKey();
             if ("document_type".equals(key)) continue;
+            extFields++;
 
             // 先精确匹配，找不到再模糊匹配
             Object gtValue = groundTruth.get(key);
