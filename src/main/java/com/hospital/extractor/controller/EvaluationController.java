@@ -125,14 +125,18 @@ public class EvaluationController {
             return ApiResponse.success(summary);
         }
 
-        // 计算整体平均
-        summary.put("avgFieldRecall", allResults.stream().mapToDouble(r -> r.getFieldRecall() != null ? r.getFieldRecall().doubleValue() : 0).average().orElse(0));
-        summary.put("avgFieldPrecision", allResults.stream().mapToDouble(r -> r.getFieldPrecision() != null ? r.getFieldPrecision().doubleValue() : 0).average().orElse(0));
-        summary.put("avgF1Score", allResults.stream().mapToDouble(r -> r.getF1Score() != null ? r.getF1Score().doubleValue() : 0).average().orElse(0));
-        summary.put("avgNumericAccuracy", allResults.stream().mapToDouble(r -> r.getNumericAccuracy() != null ? r.getNumericAccuracy().doubleValue() : 0).average().orElse(0));
-        summary.put("avgAbnormalAccuracy", allResults.stream().mapToDouble(r -> r.getAbnormalAccuracy() != null ? r.getAbnormalAccuracy().doubleValue() : 0).average().orElse(0));
-        summary.put("avgDiagnosisMatchRate", allResults.stream().mapToDouble(r -> r.getDiagnosisMatchRate() != null ? r.getDiagnosisMatchRate().doubleValue() : 0).average().orElse(0));
-        summary.put("avgMedicationMatchRate", allResults.stream().mapToDouble(r -> r.getMedicationMatchRate() != null ? r.getMedicationMatchRate().doubleValue() : 0).average().orElse(0));
+        // 整体平均走 EvaluationService.summarize：某项在这份文档上没评（库里是 NULL）
+        // 就不参与平均，也不再被当成 0 拉低总数
+        EvaluationService.GroupMetrics overall = evaluationService.summarize(allResults);
+        summary.put("avgFieldRecall", overall.getAvgFieldRecall());
+        summary.put("avgFieldPrecision", overall.getAvgFieldPrecision());
+        summary.put("avgF1Score", overall.getAvgF1Score());
+        summary.put("avgNumericAccuracy", overall.getAvgNumericAccuracy());
+        summary.put("avgAbnormalAccuracy", overall.getAvgAbnormalAccuracy());
+        summary.put("avgDiagnosisMatchRate", overall.getAvgDiagnosisMatchRate());
+        summary.put("avgMedicationMatchRate", overall.getAvgMedicationMatchRate());
+        // 每个平均数由几份文档贡献，避免"7 份文档的平均"被读成"7 份都在评这项"
+        summary.put("metricSampleCount", overall.getMetricSampleCount());
 
         // 按文档类型分组
         Map<String, List<EvaluationResult>> byType = allResults.stream()
@@ -141,11 +145,13 @@ public class EvaluationController {
 
         Map<String, Map<String, Object>> typeStats = new HashMap<>();
         for (Map.Entry<String, List<EvaluationResult>> entry : byType.entrySet()) {
+            EvaluationService.GroupMetrics group = evaluationService.summarize(entry.getValue());
             Map<String, Object> stats = new HashMap<>();
             stats.put("sampleCount", entry.getValue().size());
-            stats.put("avgF1", entry.getValue().stream().mapToDouble(r -> r.getF1Score() != null ? r.getF1Score().doubleValue() : 0).average().orElse(0));
-            stats.put("avgRecall", entry.getValue().stream().mapToDouble(r -> r.getFieldRecall() != null ? r.getFieldRecall().doubleValue() : 0).average().orElse(0));
-            stats.put("avgPrecision", entry.getValue().stream().mapToDouble(r -> r.getFieldPrecision() != null ? r.getFieldPrecision().doubleValue() : 0).average().orElse(0));
+            stats.put("avgF1", group.getAvgF1Score());
+            stats.put("avgRecall", group.getAvgFieldRecall());
+            stats.put("avgPrecision", group.getAvgFieldPrecision());
+            stats.put("metricSampleCount", group.getMetricSampleCount());
             typeStats.put(entry.getKey(), stats);
         }
         summary.put("byDocType", typeStats);

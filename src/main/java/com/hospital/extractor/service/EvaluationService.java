@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
@@ -75,13 +76,13 @@ public class EvaluationService {
         result.setDocumentId(documentId);
         result.setDocumentName(document.getFileName());
         result.setDocCategory(document.getDocCategory());
-        result.setFieldRecall(BigDecimal.valueOf(metrics.fieldRecall));
-        result.setFieldPrecision(BigDecimal.valueOf(metrics.fieldPrecision));
-        result.setF1Score(BigDecimal.valueOf(metrics.f1Score));
-        result.setNumericAccuracy(BigDecimal.valueOf(metrics.numericAccuracy));
-        result.setAbnormalAccuracy(BigDecimal.valueOf(metrics.abnormalAccuracy));
-        result.setDiagnosisMatchRate(BigDecimal.valueOf(metrics.diagnosisMatchRate));
-        result.setMedicationMatchRate(BigDecimal.valueOf(metrics.medicationMatchRate));
+        result.setFieldRecall(toDecimal(metrics.fieldRecall));
+        result.setFieldPrecision(toDecimal(metrics.fieldPrecision));
+        result.setF1Score(toDecimal(metrics.f1Score));
+        result.setNumericAccuracy(toDecimal(metrics.numericAccuracy));
+        result.setAbnormalAccuracy(toDecimal(metrics.abnormalAccuracy));
+        result.setDiagnosisMatchRate(toDecimal(metrics.diagnosisMatchRate));
+        result.setMedicationMatchRate(toDecimal(metrics.medicationMatchRate));
         result.setTotalFields(metrics.totalFields);
         result.setMatchedFields(metrics.matchedFields);
         result.setErrorFields(metrics.errorFields);
@@ -133,6 +134,15 @@ public class EvaluationService {
     }
 
     /**
+     * 一组评估结果的平均指标。
+     * 给 /api/evaluation/summary 用，口径和批量报告里的 overallMetrics 完全一致，
+     * 免得两处各写一套平均（原来控制器那份把 N/A 当 0 算）。
+     */
+    public GroupMetrics summarize(List<EvaluationResult> results) {
+        return calculateGroupMetrics(results);
+    }
+
+    /**
      * 计算单个文档的评估指标
      */
     private Metrics calculateMetrics(Map<String, Object> extracted, Map<String, Object> groundTruth) {
@@ -179,7 +189,7 @@ public class EvaluationService {
 
         metrics.totalFields = totalFields;
         metrics.matchedFields = matchedFields;
-        metrics.fieldRecall = totalFields > 0 ? (double) matchedFields / totalFields : 0;
+        metrics.fieldRecall = totalFields > 0 ? (double) matchedFields / totalFields : null;
         metrics.fieldPrecision = calculatePrecision(extracted, groundTruth);
         metrics.f1Score = calculateF1(metrics.fieldRecall, metrics.fieldPrecision);
 
@@ -416,7 +426,7 @@ public class EvaluationService {
     /**
      * 计算精确率
      */
-    private double calculatePrecision(Map<String, Object> extracted, Map<String, Object> groundTruth) {
+    private Double calculatePrecision(Map<String, Object> extracted, Map<String, Object> groundTruth) {
         int extFields = extracted.size();
         int matchedFields = 0;
 
@@ -442,14 +452,15 @@ public class EvaluationService {
             }
         }
 
-        return extFields > 0 ? (double) matchedFields / extFields : 0;
+        return extFields > 0 ? (double) matchedFields / extFields : null;
     }
 
     /**
      * 计算F1值
      */
-    private double calculateF1(double recall, double precision) {
-        if (recall + precision == 0) return 0;
+    private Double calculateF1(Double recall, Double precision) {
+        if (recall == null || precision == null) return null;
+        if (recall + precision == 0) return 0.0;
         return 2 * recall * precision / (recall + precision);
     }
 
@@ -458,13 +469,15 @@ public class EvaluationService {
      * 比较检验报告中的数值型结果
      */
     @SuppressWarnings("unchecked")
-    private double calculateNumericAccuracy(Map<String, Object> extracted, Map<String, Object> groundTruth) {
+    private Double calculateNumericAccuracy(Map<String, Object> extracted, Map<String, Object> groundTruth) {
         // 查找检验项目列表
         List<Map<String, Object>> extItems = findLabItems(extracted);
         List<Map<String, Object>> gtItems = findLabItems(groundTruth);
 
         if (gtItems.isEmpty()) {
-            return 1.0; // 没有数值字段，默认100%
+            // 标准答案里没有检验项目 = 这项没评，不是满分。
+            // 门诊病历/手术记录/出院小结都是这种情况，原来一律给 1.0 再摊进总平均
+            return null;
         }
 
         // 构建项目名到项目的映射（规范化key）
@@ -499,12 +512,12 @@ public class EvaluationService {
      * 计算异常识别准确率
      */
     @SuppressWarnings("unchecked")
-    private double calculateAbnormalAccuracy(Map<String, Object> extracted, Map<String, Object> groundTruth) {
+    private Double calculateAbnormalAccuracy(Map<String, Object> extracted, Map<String, Object> groundTruth) {
         List<Map<String, Object>> extItems = findLabItems(extracted);
         List<Map<String, Object>> gtItems = findLabItems(groundTruth);
 
         if (gtItems.isEmpty()) {
-            return 1.0;
+            return null;
         }
 
         // 构建项目名到项目的映射（规范化key）
@@ -550,18 +563,20 @@ public class EvaluationService {
             }
         }
 
-        return total > 0 ? (double) matched / total : 1.0;
+        // total=0 说明抽取结果里一个项目名都没对上，异常标志无从比对 → N/A（不是满分）
+        return total > 0 ? (double) matched / total : null;
     }
 
     /**
      * 计算诊断匹配率
      */
-    private double calculateDiagnosisMatchRate(Map<String, Object> extracted, Map<String, Object> groundTruth) {
+    private Double calculateDiagnosisMatchRate(Map<String, Object> extracted, Map<String, Object> groundTruth) {
         List<String> gtDiagnosis = getDiagnosisList(groundTruth);
         List<String> extDiagnosis = getDiagnosisList(extracted);
 
         if (gtDiagnosis.isEmpty()) {
-            return 1.0;
+            // 这份文档的标准答案里确实没有诊断（如检验报告）→ N/A
+            return null;
         }
 
         // 把所有大模型输出的诊断合并成一个大字符串，用于宽松匹配
@@ -599,13 +614,12 @@ public class EvaluationService {
     /**
      * 计算用药匹配率
      */
-    @SuppressWarnings("unchecked")
-    private double calculateMedicationMatchRate(Map<String, Object> extracted, Map<String, Object> groundTruth) {
+    private Double calculateMedicationMatchRate(Map<String, Object> extracted, Map<String, Object> groundTruth) {
         List<String> gtMeds = getMedicationList(groundTruth);
         List<String> extMeds = getMedicationList(extracted);
 
         if (gtMeds.isEmpty()) {
-            return 1.0;
+            return null;
         }
 
         int matched = 0;
@@ -622,6 +636,11 @@ public class EvaluationService {
     }
 
     // ========== 辅助方法 ==========
+
+    /** N/A 落成数据库里的 NULL；列本身可空（见 sql/01-create-tables.sql） */
+    private BigDecimal toDecimal(Double value) {
+        return value == null ? null : BigDecimal.valueOf(value);
+    }
 
     /**
      * 规范化字段名：去除下划线、连字符，转小写
@@ -855,34 +874,49 @@ public class EvaluationService {
 
     /**
      * 计算一组文档的平均指标
+     * 每个指标只在该组里"真的评到了"的样本上求平均：标准答案里没这类字段时指标是 null
+     * （见各 calculate* 方法里的 N/A 分支），既不算满分也不摊进平均值里。
+     * metricSampleCount 记录每个数字由几份文档贡献，避免"6 份文档的平均"被当成"6 份都在评这项"。
      */
     private GroupMetrics calculateGroupMetrics(List<EvaluationResult> results) {
         GroupMetrics gm = new GroupMetrics();
         gm.sampleCount = results.size();
 
-        if (results.isEmpty()) return gm;
-
-        gm.avgFieldRecall = results.stream().mapToDouble(r -> r.getFieldRecall() != null ? r.getFieldRecall().doubleValue() : 0).average().orElse(0);
-        gm.avgFieldPrecision = results.stream().mapToDouble(r -> r.getFieldPrecision() != null ? r.getFieldPrecision().doubleValue() : 0).average().orElse(0);
-        gm.avgF1Score = results.stream().mapToDouble(r -> r.getF1Score() != null ? r.getF1Score().doubleValue() : 0).average().orElse(0);
-        gm.avgNumericAccuracy = results.stream().mapToDouble(r -> r.getNumericAccuracy() != null ? r.getNumericAccuracy().doubleValue() : 0).average().orElse(0);
-        gm.avgAbnormalAccuracy = results.stream().mapToDouble(r -> r.getAbnormalAccuracy() != null ? r.getAbnormalAccuracy().doubleValue() : 0).average().orElse(0);
-        gm.avgDiagnosisMatchRate = results.stream().mapToDouble(r -> r.getDiagnosisMatchRate() != null ? r.getDiagnosisMatchRate().doubleValue() : 0).average().orElse(0);
-        gm.avgMedicationMatchRate = results.stream().mapToDouble(r -> r.getMedicationMatchRate() != null ? r.getMedicationMatchRate().doubleValue() : 0).average().orElse(0);
+        gm.avgFieldRecall = averageOf(results, EvaluationResult::getFieldRecall, gm, "fieldRecall");
+        gm.avgFieldPrecision = averageOf(results, EvaluationResult::getFieldPrecision, gm, "fieldPrecision");
+        gm.avgF1Score = averageOf(results, EvaluationResult::getF1Score, gm, "f1Score");
+        gm.avgNumericAccuracy = averageOf(results, EvaluationResult::getNumericAccuracy, gm, "numericAccuracy");
+        gm.avgAbnormalAccuracy = averageOf(results, EvaluationResult::getAbnormalAccuracy, gm, "abnormalAccuracy");
+        gm.avgDiagnosisMatchRate = averageOf(results, EvaluationResult::getDiagnosisMatchRate, gm, "diagnosisMatchRate");
+        gm.avgMedicationMatchRate = averageOf(results, EvaluationResult::getMedicationMatchRate, gm, "medicationMatchRate");
 
         return gm;
+    }
+
+    /** 只平均非 null 的指标；一个都没有时返回 null（=这项在本组没有可评的样本） */
+    private Double averageOf(List<EvaluationResult> results,
+                             Function<EvaluationResult, BigDecimal> getter,
+                             GroupMetrics gm, String metricName) {
+        DoubleSummaryStatistics stats = results.stream()
+                .map(getter)
+                .filter(Objects::nonNull)
+                .mapToDouble(BigDecimal::doubleValue)
+                .summaryStatistics();
+        gm.metricSampleCount.put(metricName, (int) stats.getCount());
+        return stats.getCount() == 0 ? null : stats.getAverage();
     }
 
     // ========== 内部类 ==========
 
     private static class Metrics {
-        double fieldRecall;
-        double fieldPrecision;
-        double f1Score;
-        double numericAccuracy;
-        double abnormalAccuracy;
-        double diagnosisMatchRate;
-        double medicationMatchRate;
+        // 包装类型：null 表示这份文档没有这类字段可评（N/A），不是 0 也不是满分
+        Double fieldRecall;
+        Double fieldPrecision;
+        Double f1Score;
+        Double numericAccuracy;
+        Double abnormalAccuracy;
+        Double diagnosisMatchRate;
+        Double medicationMatchRate;
         int totalFields;
         int matchedFields;
         List<String> errorFields;
@@ -891,13 +925,15 @@ public class EvaluationService {
     @lombok.Data
     public static class GroupMetrics {
         private int sampleCount;
-        private double avgFieldRecall;
-        private double avgFieldPrecision;
-        private double avgF1Score;
-        private double avgNumericAccuracy;
-        private double avgAbnormalAccuracy;
-        private double avgDiagnosisMatchRate;
-        private double avgMedicationMatchRate;
+        private Double avgFieldRecall;
+        private Double avgFieldPrecision;
+        private Double avgF1Score;
+        private Double avgNumericAccuracy;
+        private Double avgAbnormalAccuracy;
+        private Double avgDiagnosisMatchRate;
+        private Double avgMedicationMatchRate;
+        /** 每个指标实际参与平均的文档数，键名与上面的指标一一对应 */
+        private Map<String, Integer> metricSampleCount = new LinkedHashMap<>();
     }
 
     @lombok.Data

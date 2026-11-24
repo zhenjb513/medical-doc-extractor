@@ -556,11 +556,11 @@ function renderBatchReport(report) {
       <tr>
         <td><span class="badge ${getFileBadge(k).cls}">${k}</span></td>
         <td>${v.sampleCount}</td>
-        <td>${(v.avgFieldRecall*100).toFixed(1)}%</td>
-        <td>${(v.avgFieldPrecision*100).toFixed(1)}%</td>
-        <td>${(v.avgF1Score*100).toFixed(1)}%</td>
-        <td>${(v.avgNumericAccuracy*100).toFixed(1)}%</td>
-        <td>${(v.avgAbnormalAccuracy*100).toFixed(1)}%</td>
+        <td>${pct(v.avgFieldRecall)}</td>
+        <td>${pct(v.avgFieldPrecision)}</td>
+        <td>${pct(v.avgF1Score)}</td>
+        <td>${pct(v.avgNumericAccuracy)}</td>
+        <td>${pct(v.avgAbnormalAccuracy)}</td>
       </tr>
     `).join('');
     fmtBody.innerHTML = rows || '<tr><td colspan="7" class="empty">暂无数据</td></tr>';
@@ -573,11 +573,11 @@ function renderBatchReport(report) {
       <tr>
         <td>${k}</td>
         <td>${v.sampleCount}</td>
-        <td>${(v.avgFieldRecall*100).toFixed(1)}%</td>
-        <td>${(v.avgFieldPrecision*100).toFixed(1)}%</td>
-        <td>${(v.avgF1Score*100).toFixed(1)}%</td>
-        <td>${(v.avgDiagnosisMatchRate*100).toFixed(1)}%</td>
-        <td>${(v.avgMedicationMatchRate*100).toFixed(1)}%</td>
+        <td>${pct(v.avgFieldRecall)}</td>
+        <td>${pct(v.avgFieldPrecision)}</td>
+        <td>${pct(v.avgF1Score)}</td>
+        <td>${pct(v.avgDiagnosisMatchRate)}</td>
+        <td>${pct(v.avgMedicationMatchRate)}</td>
       </tr>
     `).join('');
     typeBody.innerHTML = rows || '<tr><td colspan="7" class="empty">暂无数据</td></tr>';
@@ -591,9 +591,9 @@ function renderBatchReport(report) {
         <td>${r.id}</td>
         <td>${r.documentName}</td>
         <td>${r.docCategory || '-'}</td>
-        <td>${(r.fieldRecall*100).toFixed(1)}%</td>
-        <td>${(r.fieldPrecision*100).toFixed(1)}%</td>
-        <td>${(r.f1Score*100).toFixed(1)}%</td>
+        <td>${pct(r.fieldRecall)}</td>
+        <td>${pct(r.fieldPrecision)}</td>
+        <td>${pct(r.f1Score)}</td>
         <td>${new Date(r.createdAt).toLocaleString()}</td>
       </tr>
     `).join('');
@@ -602,10 +602,19 @@ function renderBatchReport(report) {
 
 function setMetricValue(index, value) {
   const card = document.querySelectorAll('.metric-card')[index];
-  if (card) {
-    card.querySelector('.metric-value').textContent = (value * 100).toFixed(1) + '%';
-    card.className = 'metric-card ' + (value >= 0.85 ? 'high' : value >= 0.7 ? 'mid' : 'low');
+  if (!card) return;
+  if (value === null || value === undefined) {
+    // 这批文档里没有这项可评（后端给 null）→ 显示"—"，不能显示 0.0%
+    card.querySelector('.metric-value').textContent = '—';
+    card.className = 'metric-card';
+    return;
   }
+  card.querySelector('.metric-value').textContent = (value * 100).toFixed(1) + '%';
+  card.className = 'metric-card ' + (value >= 0.85 ? 'high' : value >= 0.7 ? 'mid' : 'low');
+}
+
+function pct(value) {
+  return (value === null || value === undefined) ? '—' : (value * 100).toFixed(1) + '%';
 }
 
 async function loadEvalSummary() {
@@ -614,13 +623,13 @@ async function loadEvalSummary() {
     const data = await res.json();
     if (data.code === 200 && data.data.totalEvaluations > 0) {
       const d = data.data;
-      setMetricValue(0, d.avgFieldRecall || 0);
-      setMetricValue(1, d.avgFieldPrecision || 0);
-      setMetricValue(2, d.avgF1Score || 0);
-      setMetricValue(3, d.avgNumericAccuracy || 0);
-      setMetricValue(4, d.avgAbnormalAccuracy || 0);
-      setMetricValue(5, d.avgDiagnosisMatchRate || 0);
-      setMetricValue(6, d.avgMedicationMatchRate || 0);
+      setMetricValue(0, d.avgFieldRecall);
+      setMetricValue(1, d.avgFieldPrecision);
+      setMetricValue(2, d.avgF1Score);
+      setMetricValue(3, d.avgNumericAccuracy);
+      setMetricValue(4, d.avgAbnormalAccuracy);
+      setMetricValue(5, d.avgDiagnosisMatchRate);
+      setMetricValue(6, d.avgMedicationMatchRate);
       document.querySelectorAll('.metric-card')[7].querySelector('.metric-value').textContent = d.totalEvaluations;
     }
   } catch (e) { console.error(e); }
