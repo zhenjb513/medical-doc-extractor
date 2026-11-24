@@ -601,19 +601,17 @@ public class EvaluationService {
      */
     @SuppressWarnings("unchecked")
     private double calculateMedicationMatchRate(Map<String, Object> extracted, Map<String, Object> groundTruth) {
-        List<Map<String, Object>> gtMeds = getMedicationList(groundTruth);
-        List<Map<String, Object>> extMeds = getMedicationList(extracted);
+        List<String> gtMeds = getMedicationList(groundTruth);
+        List<String> extMeds = getMedicationList(extracted);
 
         if (gtMeds.isEmpty()) {
             return 1.0;
         }
 
         int matched = 0;
-        for (Map<String, Object> gtMed : gtMeds) {
-            String gtName = (String) gtMed.get("name");
-            for (Map<String, Object> extMed : extMeds) {
-                String extName = (String) extMed.get("name");
-                if (gtName != null && fuzzyMatch(gtName, extName)) {
+        for (String gtName : gtMeds) {
+            for (String extName : extMeds) {
+                if (fuzzyMatch(gtName, extName)) {
                     matched++;
                     break;
                 }
@@ -677,31 +675,103 @@ public class EvaluationService {
         return Collections.emptyList();
     }
 
-    @SuppressWarnings("unchecked")
+    /**
+     * 取诊断名列表。
+     * 门诊病历用的键是 preliminary_diagnosis，不在原来的候选名单里，
+     * 于是整份门诊病历的诊断匹配率都是「GT 里没诊断」→ 满分，实际上一条都没比。
+     */
     private List<String> getDiagnosisList(Map<String, Object> data) {
-        String[] possibleKeys = {"admission_diagnosis", "discharge_diagnosis", "diagnosis", "preoperative_diagnosis", "postoperative_diagnosis"};
+        String[] possibleKeys = {"admission_diagnosis", "discharge_diagnosis", "preliminary_diagnosis",
+                "diagnosis", "preoperative_diagnosis", "postoperative_diagnosis"};
         List<String> result = new ArrayList<>();
         for (String key : possibleKeys) {
-            Object value = data.get(key);
-            if (value instanceof List) {
-                for (Object item : (List<Object>) value) {
-                    result.add(item.toString());
-                }
-            }
+            collectNames(findByNormalizedKey(data, key), result);
         }
         return result;
     }
 
-    @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> getMedicationList(Map<String, Object> data) {
-        String[] possibleKeys = {"discharge_medications", "medications", "medicationList", "intraoperative_medications"};
+    /**
+     * 取药品名列表。只比药品名，剂量不参与（沿用原口径）。
+     * 三种真实结构：
+     *   出院小结 discharge_medications = 顶层对象数组；
+     *   门诊病历 medications = 嵌在 treatment 对象里；
+     *   手术记录 intraoperative_medications = {induction:"丙泊酚120mg、舒芬太尼25μg…"}，
+     *   一个子键的值里塞了多个药，所以字符串还要按顿号/分号拆。
+     */
+    private List<String> getMedicationList(Map<String, Object> data) {
+        String[] possibleKeys = {"discharge_medications", "medications", "medicationList",
+                "intraoperative_medications"};
+        List<String> result = new ArrayList<>();
         for (String key : possibleKeys) {
-            Object value = data.get(key);
-            if (value instanceof List) {
-                return (List<Map<String, Object>>) value;
+            collectNames(findByNormalizedKey(data, key), result);
+        }
+        return result;
+    }
+
+    /** 按键名找值：先找顶层，找不到再往下钻一层对象（treatment.medications 这种） */
+    @SuppressWarnings("unchecked")
+    private Object findByNormalizedKey(Map<String, Object> data, String key) {
+        String want = normalizeKey(key);
+        Object hit = searchKeyLevel(data, want);
+        if (hit != null) {
+            return hit;
+        }
+        for (Object value : data.values()) {
+            if (value instanceof Map) {
+                hit = searchKeyLevel((Map<String, Object>) value, want);
+                if (hit != null) {
+                    return hit;
+                }
             }
         }
-        return Collections.emptyList();
+        return null;
+    }
+
+    private Object searchKeyLevel(Map<String, Object> level, String normalizedKey) {
+        for (Map.Entry<String, Object> entry : level.entrySet()) {
+            if (normalizeKey(entry.getKey()).equals(normalizedKey) && entry.getValue() != null) {
+                return entry.getValue();
+            }
+        }
+        return null;
+    }
+
+    /** 把 字符串 / 数组 / 对象数组(name字段) / 对象(子键的值) 统一摊平成名字列表 */
+    @SuppressWarnings("unchecked")
+    private void collectNames(Object value, List<String> sink) {
+        if (value == null) {
+            return;
+        }
+        if (value instanceof String str) {
+            splitIntoNames(str, sink);
+        } else if (value instanceof List<?> list) {
+            for (Object item : list) {
+                collectNames(item, sink);
+            }
+        } else if (value instanceof Map<?, ?> map) {
+            Object name = map.get("name");
+            if (name instanceof String nameStr && !nameStr.isBlank()) {
+                sink.add(nameStr.trim());
+            } else {
+                for (Object subValue : map.values()) {
+                    collectNames(subValue, sink);
+                }
+            }
+        } else {
+            splitIntoNames(String.valueOf(value), sink);
+        }
+    }
+
+    private void splitIntoNames(String text, List<String> sink) {
+        if (text == null) {
+            return;
+        }
+        for (String part : text.split("[、；;\\n\\r]+")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                sink.add(trimmed);
+            }
+        }
     }
 
     private String extractNumber(String value) {
