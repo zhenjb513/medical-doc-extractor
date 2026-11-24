@@ -188,9 +188,9 @@ public class EvaluationService {
     }
 
     /**
-     * 计算单个文档的评估指标
+     * 计算单个文档的评估指标。包内可见是为了单元测试能直接喂两份 JSON 比对，不用起 Spring 上下文。
      */
-    private Metrics calculateMetrics(Map<String, Object> extracted, Map<String, Object> groundTruth) {
+    Metrics calculateMetrics(Map<String, Object> extracted, Map<String, Object> groundTruth) {
         Metrics metrics = new Metrics();
         List<String> errorFields = new ArrayList<>();
 
@@ -1131,7 +1131,8 @@ public class EvaluationService {
 
     // ========== 内部类 ==========
 
-    private static class Metrics {
+    /** 包内可见：单元测试直接读这几个指标，不用反射 */
+    static class Metrics {
         // 包装类型：null 表示这份文档没有这类字段可评（N/A），不是 0 也不是满分
         Double fieldRecall;
         Double fieldPrecision;
