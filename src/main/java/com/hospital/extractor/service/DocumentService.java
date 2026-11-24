@@ -37,7 +37,7 @@ public class DocumentService {
     @Autowired
     private DocumentParserService documentParserService;
 
-    @Value("${app.upload-path:D:/AI/medical-doc-extractor/uploads}")
+    @Value("${app.upload-path:uploads}")
     private String uploadPath;
 
     /**

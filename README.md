@@ -51,7 +51,7 @@ graph TB
     end
 
     subgraph 数据层
-        O[(MySQL 8.0<br/>demoAI)]
+        O[(MySQL 8.0<br/>medical_extractor)]
         P[文件存储 uploads/]
         Q[标准答案库 ground_truth/]
     end
@@ -293,7 +293,8 @@ medical-doc-extractor/
 ├── src/main/resources/
 │   ├── static/
 │   │   └── index.html             # 医疗风格前端页面
-│   └── application.yml
+│   ├── application.yml            # 主配置，密钥只留环境变量占位符
+│   └── application-local.example.yml  # 本地密钥模板；复制为 application-local.yml 使用（该文件不入库）
 └── pom.xml
 ```
 
@@ -307,48 +308,65 @@ medical-doc-extractor/
 |---|---|---|
 | JDK | 17+ | 推荐 21 |
 | Maven | 3.9+ | — |
-| MySQL | 8.0+ | 数据库名：demoAI |
-| Tesseract OCR | 5.3+ | 需安装 `chi_sim`（简体中文）语言包 |
+| MySQL | 8.0+ | 数据库名：medical_extractor |
+| Tesseract OCR | 5.3+ | 需 `chi_sim`（简体中文）语言包；不在 PATH 时用 `TESSERACT_PATH` 指定可执行文件 |
 | 阿里云百炼 DashScope API Key | — | [控制台申请](https://bailian.console.aliyun.com/) |
 
 ### 2. 数据库准备
 
 ```sql
-CREATE DATABASE IF NOT EXISTS demoAI
+CREATE DATABASE IF NOT EXISTS medical_extractor
   DEFAULT CHARACTER SET utf8mb4
   DEFAULT COLLATE utf8mb4_unicode_ci;
 ```
 
-> JPA `ddl-auto: update` 会自动建表。
+推荐直接跑建表脚本，表结构、索引、外键都由它定义：
 
-### 3. 修改配置
+```bash
+mysql -u root -p < sql/01-create-tables.sql
+```
 
-编辑 `src/main/resources/application.yml`：
+> 不跑脚本也能启动：JPA `ddl-auto: update` 会自动建表，但实体里没有关联映射，
+> 建出来的表**没有外键**，因此没有数据库层级联删除。两种路径的差别见脚本开头注释。
+
+### 3. 配置密钥（两条路，选一条）
+
+`application.yml` 里**不放明文密钥**，只留环境变量占位符：
 
 ```yaml
-server:
-  port: 8081
-
 spring:
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}   # 默认加载 application-local.yml
   datasource:
-    url: jdbc:mysql://localhost:3306/demoAI?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root
-    password: your-password
-
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}                 # 空值 = 连库就失败，不会带着假密码往下跑
   ai:
     dashscope:
-      api-key: your-dashscope-api-key
-      chat:
-        options:
-          model: qwen-plus
-          temperature: 0.1
-
-app:
-  ocr:
-    tesseract-path: D:/Program Files/Tesseract-OCR/tesseract.exe
-    tessdata-dir: D:/Program Files/Tesseract-OCR/tessdata
-    language: chi_sim+eng
+      api-key: ${DASHSCOPE_API_KEY:}          # 空值 = 启动即报错，不会等到抽取时才收到 401
 ```
+
+**A. 环境变量**（推荐给拿到仓库就想跑的人）
+
+```bash
+export DB_PASSWORD=你的MySQL密码
+export DASHSCOPE_API_KEY=sk-你的密钥
+mvn spring-boot:run
+```
+
+Windows PowerShell 写法：`$env:DB_PASSWORD="你的MySQL密码"`。
+
+**B. 本地配置文件**（本机开发最省事）
+
+```bash
+cp src/main/resources/application-local.example.yml src/main/resources/application-local.yml
+# 然后编辑 application-local.yml，填入真实值
+```
+
+`application-local.yml` 已被 `.gitignore` 忽略（规则 `**/application-local.yml`），不会进仓库；仓库里只提交它的模板 `application-local.example.yml`。`application.yml` 默认已激活 `local` profile，复制完就能跑，不需要额外启动参数；CI/容器里用 `SPRING_PROFILES_ACTIVE` 覆盖即可。
+
+生效优先级：**环境变量 > `application-local.yml` > `application.yml`**。
+
+> OCR 与存储路径全部走环境变量占位：`APP_UPLOAD_PATH`（默认 `uploads`，相对应用工作目录，目录不存在会自动创建）、`TESSERACT_PATH`（留空则按 PATH 找 `tesseract`）、`TESSDATA_DIR`（留空则用 Tesseract 自带 tessdata 目录）。本机安装路径写在 `application-local.yml`，不要写进主配置。
 
 ### 4. 启动应用
 
@@ -441,16 +459,20 @@ JSON校验 + 置信度计算 → 结果持久化 →
 ## 常见问题
 
 **Q: 启动时报 `Communications link failure`？**
-A: 检查 MySQL 是否启动、端口是否为 3306、用户名密码是否正确。
+A: 先确认数据库密码到底传进来没有。`application.yml` 里是 `password: ${DB_PASSWORD:}`，既没设环境变量、也没有 `application-local.yml` 时它是**空串**，报错就是这个。按第 3 节任选一条配好。其余排查：MySQL 是否启动、端口是否为 3306、用户名是否正确。
 
-**Q: 启动时报 `Invalid API key`？**
-A: 确认阿里云百炼 DashScope API Key 已正确配置。
+**Q: 启动时报 `DashScope API key must be set`？**
+A: 这是故意让它在这里失败的——`spring.ai.dashscope.api-key` 空值时 Spring AI 的自动配置会在启动阶段直接抛错，不会拖到第一次抽取才收到含义不明的 401。按第 3 节配好密钥即可。
 
-**Q: OCR 报 `tesseract not found`？**
-A: 安装 Tesseract OCR 5.3+，并在 `application.yml` 中配置正确的 `tesseract-path` 和 `tessdata-dir`。
+**Q: 密钥配了像没生效？**
+A: 看启动日志开头那一行 `The following 1 profile is active: "local"`。没有它说明 profile 没激活（常见原因是 `SPRING_PROFILES_ACTIVE` 把它覆盖成了别的值）。注意优先级是 环境变量 > `application-local.yml` > `application.yml`，同名的环境变量会赢。另外别再往 `application.yml` 里写真实密钥——那个文件要提交进仓库。
+
+**Q: OCR 报 `Tesseract不可用（命令：tesseract）`？**
+A: 说明 `tesseract` 不在 PATH 里。装 Tesseract OCR 5.3+，然后要么把安装目录加进 PATH，要么在 `application-local.yml` 里写 `app.ocr.tesseract-path`（或设环境变量 `TESSERACT_PATH`）指到 `tesseract.exe`。
 
 **Q: OCR 识别中文乱码或为空？**
-A: 确认已安装简体中文语言包 `chi_sim.traineddata`，并放到 `tessdata-dir` 指定的目录。
+A: 先看日志里有没有 `OCR语言包缺失 [chi_sim]` 这条 ERROR——系统会用 `tesseract --list-langs --tessdata-dir <目录>` 主动探测。有这条就说明 `chi_sim.traineddata` 不在当前 tessdata 目录里：确认语言包位置，然后把 `app.ocr.tessdata-dir`（或 `TESSDATA_DIR`）指到那个目录。
+注意这个坑：缺语言包时 Tesseract 的**退出码依然是 0**，只是把中文识别成拉丁字母，所以光看退出码会把它当成成功。
 
 **Q: Word 文档解析为空？**
 A: 本系统支持 `.docx`（真正的 Word 格式）和 HTML 格式的 `.doc` 文件。如果是旧版二进制 `.doc` 格式，请先转换为 `.docx` 或 HTML 格式。

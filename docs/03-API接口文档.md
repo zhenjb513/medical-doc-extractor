@@ -193,7 +193,9 @@ curl "http://localhost:8081/api/document/list?page=0&size=10&extractStatus=COMPL
 }
 ```
 
-- **说明**：删除文档会同时删除关联的抽取历史和评估结果（级联删除）。
+- **说明**：删除文档会删掉上传的文件和 `document` 表里的这一行。关联的抽取历史、评估结果是否一并清除，取决于建表方式：
+  - 用 `sql/01-create-tables.sql` 建的表带外键 `ON DELETE CASCADE`，数据库会自动级联清掉；
+  - 靠 JPA `ddl-auto: update` 自动建表则没有外键，`extraction_history`、`evaluation_result` 里对应 `document_id` 的行会留下来 —— 应用代码只删了 `document` 行，没有显式删这两张表。这只在表由 Hibernate 首次创建时成立；如果先用脚本建好，`update` 只做增量，不会把外键删掉。
 
 ---
 

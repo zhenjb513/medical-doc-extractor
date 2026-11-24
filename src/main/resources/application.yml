@@ -10,11 +10,18 @@ spring:
   application:
     name: medical-doc-extractor
 
+  # 密钥/口令走环境变量（DB_PASSWORD、DASHSCOPE_API_KEY），或走 application-local.yml
+  # （该文件被 .gitignore 忽略，模板见 application-local.example.yml）。
+  # 默认激活 local profile；CI/容器里用环境变量 SPRING_PROFILES_ACTIVE 覆盖即可。
+  # 缺省值刻意留空：让启动时就报错，而不是抽取时收到一个含义不明的 401。
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+
   # 数据源配置
   datasource:
-    url: jdbc:mysql://localhost:3306/demoAI?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: root
-    password: ${DB_PASSWORD:changeme}
+    url: jdbc:mysql://localhost:3306/medical_extractor?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   # JPA配置
@@ -36,7 +43,7 @@ spring:
   # Spring AI 阿里云百炼 DashScope 配置
   ai:
     dashscope:
-      api-key: ${DASHSCOPE_API_KEY:changeme}
+      api-key: ${DASHSCOPE_API_KEY:}
       chat:
         options:
           model: qwen-plus
@@ -54,17 +61,23 @@ springdoc:
 
 # 应用自定义配置
 app:
-  # 文件存储路径
-  upload-path: D:/AI/medical-doc-extractor/uploads
+  # 文件存储路径。相对路径按应用工作目录解析（mvn spring-boot:run 和 IDE 默认工作目录都是项目根）
+  upload-path: ${APP_UPLOAD_PATH:uploads}
+  # 标准答案库路径，同样按应用工作目录解析
+  ground-truth-path: ${APP_GROUND_TRUTH_PATH:ground_truth}
   # 是否在项目启动时清空数据库记录和上传文件（开发调试用，生产环境保持false）
   reset-on-startup: false
   # OCR配置
   ocr:
     enabled: true
-    tesseract-path: D:/Program Files/Tesseract-OCR/tesseract.exe
-    tessdata-dir: D:/tessdata
+    # 留空 = 按 PATH 查找 tesseract。本机安装路径写在 application-local.yml 或 TESSERACT_PATH
+    tesseract-path: ${TESSERACT_PATH:}
+    # 留空 = 用 Tesseract 自带 tessdata 目录。语言包装在该目录之外时必须显式指定（TESSDATA_DIR），
+    # 否则 Tesseract 仍会以退出码 0 结束并把中文识别成乱码，OcrService.missingLanguages 负责把这条报出来
+    tessdata-dir: ${TESSDATA_DIR:}
     language: chi_sim+eng
     dpi: 300
+    page-timeout-seconds: 120
   # 抽取配置
   extraction:
     # 抽取超时时间（秒）

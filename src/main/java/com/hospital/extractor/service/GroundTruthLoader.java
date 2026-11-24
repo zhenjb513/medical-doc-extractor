@@ -19,7 +19,7 @@ public class GroundTruthLoader {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
-    @Value("${app.ground-truth-path:D:/AI/medical-doc-extractor/ground_truth}")
+    @Value("${app.ground-truth-path:ground_truth}")
     private String groundTruthPath;
 
     /**

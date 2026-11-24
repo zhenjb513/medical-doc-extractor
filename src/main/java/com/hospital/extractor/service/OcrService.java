@@ -8,6 +8,10 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -18,10 +22,12 @@ import java.util.concurrent.TimeUnit;
 @Service
 public class OcrService {
 
-    @Value("${app.ocr.tesseract-path:C:/Program Files/Tesseract-OCR/tesseract.exe}")
+    // 留空表示按 PATH 找 tesseract；机器相关路径放 application-local.yml，不进主配置
+    @Value("${app.ocr.tesseract-path:}")
     private String tesseractPath;
 
-    @Value("${app.ocr.tessdata-dir:C:/Program Files/Tesseract-OCR/tessdata}")
+    // 留空表示用 Tesseract 自己的默认 tessdata 目录
+    @Value("${app.ocr.tessdata-dir:}")
     private String tessdataDir;
 
     @Value("${app.ocr.language:chi_sim+eng}")
@@ -33,12 +39,16 @@ public class OcrService {
     @Value("${app.ocr.page-timeout-seconds:120}")
     private int pageTimeoutSeconds;
 
+    private String tesseractCommand() {
+        return (tesseractPath == null || tesseractPath.isBlank()) ? "tesseract" : tesseractPath;
+    }
+
     /**
      * 检查Tesseract是否可用
      */
     public boolean isAvailable() {
         try {
-            ProcessBuilder pb = new ProcessBuilder(tesseractPath, "--version");
+            ProcessBuilder pb = new ProcessBuilder(tesseractCommand(), "--version");
             Process process = pb.start();
             boolean finished = process.waitFor(5, TimeUnit.SECONDS);
             if (!finished) {
@@ -54,9 +64,59 @@ public class OcrService {
             }
             return process.exitValue() == 0;
         } catch (Exception e) {
-            log.error("Tesseract不可用: {}", e.getMessage());
+            log.error("Tesseract不可用（命令：{}）: {}", tesseractCommand(), e.getMessage());
             return false;
         }
+    }
+
+    /**
+     * 用 tesseract --list-langs 探测配置的语种是否真的能加载。
+     * 必须显式检查：语种缺失时 Tesseract 的退出码依然是 0，只把中文识别成拉丁字母乱码，
+     * 光看退出码会把这种失败当成成功。
+     */
+    public List<String> missingLanguages() {
+        List<String> missing = new ArrayList<>();
+        List<String> command = new ArrayList<>();
+        command.add(tesseractCommand());
+        command.add("--list-langs");
+        if (tessdataDir != null && !tessdataDir.isBlank()) {
+            command.add("--tessdata-dir");
+            command.add(tessdataDir);
+        }
+        try {
+            Process process = new ProcessBuilder(command).start();
+            boolean finished = process.waitFor(10, TimeUnit.SECONDS);
+            if (!finished) {
+                process.destroyForcibly();
+                log.warn("探测语言包超时，跳过语言可用性检查");
+                return missing;
+            }
+            String out = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+            Set<String> available = new HashSet<>();
+            for (String line : out.split("\\R")) {
+                String lang = line.trim();
+                if (!lang.isEmpty() && !lang.startsWith("List of available")) {
+                    available.add(lang);
+                }
+            }
+            for (String wanted : language.split("\\+")) {
+                String lang = wanted.trim();
+                if (!lang.isEmpty() && !available.contains(lang)) {
+                    missing.add(lang);
+                }
+            }
+            if (!missing.isEmpty()) {
+                log.error("OCR语言包缺失 {}（tessdata目录：{}，实际可用：{}）。" +
+                                "请确认 app.ocr.tessdata-dir / TESSDATA_DIR 指向含 {}.traineddata 的目录",
+                        missing,
+                        (tessdataDir == null || tessdataDir.isBlank()) ? "Tesseract默认" : tessdataDir,
+                        available,
+                        missing.get(0));
+            }
+        } catch (Exception e) {
+            log.warn("探测语言包失败: {}", e.getMessage());
+        }
+        return missing;
     }
 
     /**
@@ -71,6 +131,8 @@ public class OcrService {
             return "";
         }
 
+        missingLanguages();
+
         if (imageFile == null || !imageFile.exists()) {
             log.error("图片文件不存在");
             return "";
@@ -84,13 +146,15 @@ public class OcrService {
 
             // 构建Tesseract命令
             ProcessBuilder pb = new ProcessBuilder(
-                    tesseractPath,
+                    tesseractCommand(),
                     imageFile.getAbsolutePath(),
                     outputBase,
-                    "-l", language,
-                    "--tessdata-dir", tessdataDir,
-                    "--dpi", String.valueOf(dpi)
+                    "-l", language
             );
+            if (tessdataDir != null && !tessdataDir.isBlank()) {
+                pb.command().addAll(List.of("--tessdata-dir", tessdataDir));
+            }
+            pb.command().addAll(List.of("--dpi", String.valueOf(dpi)));
 
             pb.redirectErrorStream(true);
             log.info("执行OCR命令: {}", String.join(" ", pb.command()));

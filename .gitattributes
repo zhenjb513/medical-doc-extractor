@@ -1,0 +1,23 @@
+# 二进制文件禁止做 CRLF 换行转换。
+# 背景：core.autocrlf=true 会把工作区文件里的 \r\n 剥成 \n 再存进仓库，
+# 对 PNG 来说是破坏性的（签名 89 50 4E 47 0D 0A 1A 0A 变成 ...0A 1A 0A 00），
+# Tesseract 会直接报错退出。binary 宏等价于 -diff -merge -text。
+*.png  binary
+*.jpg  binary
+*.jpeg binary
+*.gif  binary
+*.ico  binary
+*.bmp  binary
+*.webp binary
+*.pdf  binary
+*.doc  binary
+*.docx binary
+*.xls  binary
+*.xlsx binary
+*.pptx binary
+*.zip  binary
+*.gz   binary
+*.ttf  binary
+*.woff binary
+*.woff2 binary
+*.traineddata binary
