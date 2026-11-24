@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
@@ -22,6 +24,31 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class EvaluationService {
+
+    // ===== 匹配判定口径（规则链条见 textMatch 方法注释）=====
+    /** 实体名近似阈值：剥掉剂量/括注后仍不等时，字符二元组相似度要到这个数才算同一个东西 */
+    private static final double ENTITY_SIMILARITY_THRESHOLD = 0.85;
+    /** 宽松通道里的覆盖率下限：字字都到位时，相邻两字片段至少覆盖到这个比例 */
+    private static final double TEXT_COVERAGE_THRESHOLD = 0.55;
+    /** 覆盖率这条路要设的门槛：短的一方太短（人名、药名）或长短悬殊，就不许靠"被包含"蒙对 */
+    private static final int COVERAGE_MIN_LENGTH = 4;
+    private static final double COVERAGE_MIN_RATIO = 0.5;
+    /** 剂量写法：数字紧挨单位，如 120mg、1.5g、4粒、25μg */
+    private static final Pattern DOSE_PATTERN = Pattern.compile(
+            "\\d+(?:\\.\\d+)?\\s*(?:mg|μg|ug|mcg|ml|iu|g|片|粒|支|袋|次)",
+            Pattern.CASE_INSENSITIVE);
+    /** 括注：（术前30分钟静滴）、(0.25g×12粒) 这类补充说明 */
+    private static final Pattern BRACKET_PATTERN = Pattern.compile("\\([^)]*\\)|（[^）]*）");
+    /** 剂型后缀：剥掉后"丙泊酚注射液"和"丙泊酚"是同一个药，"阿莫西林"和"阿莫西林克拉维酸钾"仍然不是 */
+    private static final Pattern FORM_PATTERN = Pattern.compile(
+            "(?:注射用|注射液|氯化钠注射液|葡萄糖注射液|缓释胶囊|缓释片|控释片|肠溶胶囊|肠溶片|分散片|"
+                    + "软胶囊|硬胶囊|胶囊|片剂|颗粒剂|口服液|合剂|乳膏|软膏|贴剂|胶囊剂|片|颗粒)$");
+    /** 字符串开头的数字，用于"1型/2型""6.2/6.25"这种分型或数值差异 */
+    private static final Pattern LEADING_NUMBER_PATTERN = Pattern.compile("^([-+]?\\d+(?:\\.\\d+)?)");
+    /** 串里出现的数字（化验值、时间、剂量） */
+    private static final Pattern NUMBER_PATTERN = Pattern.compile("\\d+(?:\\.\\d+)?");
+    /** 阴阳性与升降标记：这些是硬事实，写反了不能靠"大部分字都对"过关 */
+    private static final Pattern FACT_MARKER_PATTERN = Pattern.compile("阳性|阴性|↑|↓|\\([+-＋－]\\)");
 
     @Autowired
     private DocumentRepository documentRepository;
@@ -232,8 +259,8 @@ public class EvaluationService {
                 }
             }
 
-            // 所有字符串都使用相似度匹配，60%以上即认为匹配
-            return calculateSimilarity(extStr, gtStr) >= 0.6;
+            // 字符串一律走 textMatch 的顺序判定链（见该方法注释）
+            return textMatch(gtStr, extStr);
         }
 
         // 如果extValue是字符串形式的Map，而gtValue是Map，尝试解析
@@ -257,19 +284,20 @@ public class EvaluationService {
             return compareMap((Map<String, Object>) extValue, (Map<String, Object>) gtValue);
         }
 
-        // List比较
+        // List比较：标准答案里每个"有内容"的条目都要能在抽取结果里找到
         if (extValue instanceof List && gtValue instanceof List) {
             List<Object> extList = (List<Object>) extValue;
             List<Object> gtList = (List<Object>) gtValue;
-            int gtSize = gtList.size();
-            int matched = 0;
 
-            // 把所有extList元素合并成一个大字符串，用于宽松匹配
+            // 把所有抽取内容拼成一个大字符串，兜住"模型把几条合并成一段写"的情况
             String allExt = extList.stream()
                     .map(Object::toString)
                     .reduce("", (a, b) -> a + " " + b);
 
             for (Object gtItem : gtList) {
+                if (!isInformative(gtItem)) {
+                    continue;   // 空条目不带信息，不对它提要求
+                }
                 boolean found = false;
                 // 先逐个元素精确/模糊匹配
                 for (Object extItem : extList) {
@@ -281,20 +309,18 @@ public class EvaluationService {
                 // 如果没匹配到，检查是否被合并到某个元素中
                 if (!found) {
                     String gtStr = gtItem.toString().trim();
-                    // 检查是否是子串
-                    if (allExt.contains(gtStr)) {
-                        found = true;
-                    } else {
-                        // 去掉括号内容后再匹配
-                        String gtSimple = gtStr.replaceAll("（.*?）", "").replaceAll("\\(.*?\\)", "").trim();
-                        if (!gtSimple.isEmpty() && allExt.contains(gtSimple)) {
-                            found = true;
-                        }
-                    }
+                    // 去掉括号内容后再试一次
+                    String gtSimple = gtStr.replaceAll("（.*?）", "").replaceAll("\\(.*?\\)", "").trim();
+                    found = containsAsToken(allExt, gtStr)
+                            || (!gtSimple.isEmpty() && containsAsToken(allExt, gtSimple));
                 }
-                if (found) matched++;
+                // 原来 matched >= gtSize*0.7：一份14项的检验单写错1项也算这个字段全对，
+                // 数值/异常标志的对错已经交给 numericAccuracy 等指标单独说了
+                if (!found) {
+                    return false;
+                }
             }
-            return matched >= gtSize * 0.7; // 70%匹配率
+            return true;
         }
 
         // 默认用toString比较
@@ -302,14 +328,16 @@ public class EvaluationService {
     }
 
     /**
-     * 比较两个Map，80%子字段匹配即认为匹配
+     * 比较两个Map：标准答案里每个"有内容"的子字段都要对上才算这个字段对
+     * 原来是 70% 子字段命中就返回 true，等于允许 1/3 的子字段写错或漏掉
      */
     private boolean compareMap(Map<String, Object> extMap, Map<String, Object> gtMap) {
-        int total = gtMap.size();
-        int matched = 0;
         // 构建模糊匹配映射
         Map<String, String> fuzzyKeyMap = buildFuzzyKeyMap(extMap.keySet());
         for (Map.Entry<String, Object> entry : gtMap.entrySet()) {
+            if (!isInformative(entry.getValue())) {
+                continue;   // 标准答案这一项本来就空，不对它提要求
+            }
             String key = entry.getKey();
             // 先精确匹配
             Object extVal = extMap.get(key);
@@ -343,11 +371,11 @@ public class EvaluationService {
                 }
             }
 
-            if (extVal != null && compareValue(extVal, entry.getValue())) {
-                matched++;
+            if (extVal == null || !compareValue(extVal, entry.getValue())) {
+                return false;
             }
         }
-        return matched >= total * 0.7;
+        return true;
     }
 
     /**
@@ -382,45 +410,209 @@ public class EvaluationService {
     }
 
     /**
-     * 计算两个字符串的相似度（基于包含关系）
-     * 70%以上字符重合即认为相似
+     * 字符串相似度：字符二元组（bigram）的 Dice 系数
+     * 原来按"同位置字符是否相同"打分，急性阑尾炎/急性胆囊炎 会因"急性…炎"三个字
+     * 位置撞对而得 0.6，刚好过旧的 0.6 阈值被判成同一个诊断。
+     * Dice 看的是"相邻两字组成的片段重合多少"，与字序错位无关：
+     *   急性阑尾炎 vs 急性胆囊炎 = 0.25，腹股沟斜疝 vs 腹股沟直疝 = 0.50，
+     *   1型糖尿病 vs 2型糖尿病 = 0.75，都低于 0.85 的实体名阈值。
      */
     private double calculateSimilarity(String str1, String str2) {
         if (str1 == null || str2 == null) return 0;
-        if (str1.equals(str2)) return 1.0;
+        String a = normalizeText(str1);
+        String b = normalizeText(str2);
+        if (a.isEmpty() || b.isEmpty()) return a.equals(b) ? 1.0 : 0.0;
+        if (a.equals(b)) return 1.0;
 
-        // 检查是否互相包含
-        if (str1.contains(str2) || str2.contains(str1)) {
-            // 较短的字符串被较长的包含，相似度 = 较短长度/较长长度
-            int minLen = Math.min(str1.length(), str2.length());
-            int maxLen = Math.max(str1.length(), str2.length());
-            return (double) minLen / maxLen;
-        }
-
-        // 计算共同字符数
+        Set<String> ba = bigrams(a), bb = bigrams(b);
         int common = 0;
-        int minLen = Math.min(str1.length(), str2.length());
-        int maxLen = Math.max(str1.length(), str2.length());
-
-        // 简单的字符级相似度
-        for (int i = 0; i < minLen; i++) {
-            if (i < str1.length() && i < str2.length() && str1.charAt(i) == str2.charAt(i)) {
-                common++;
-            }
+        for (String g : ba) {
+            if (bb.contains(g)) common++;
         }
+        return 2.0 * common / (ba.size() + bb.size());
+    }
 
-        // 同时检查子串包含
-        for (int len = Math.min(20, minLen); len >= 5; len--) {
-            for (int i = 0; i <= str1.length() - len; i++) {
-                String sub = str1.substring(i, i + len);
-                if (str2.contains(sub)) {
-                    common += len / 2;
-                    break;
-                }
-            }
+    /**
+     * 两个字符串算不算"写的是同一件事"。方向有意义：gtStr 是标准答案，extStr 是抽取结果。
+     * 规则按顺序卡，前面的硬条款判负就直接结束，不给相似度蒙过去的机会：
+     * 1) 归一化后一模一样 → 对
+     * 2) 两边开头都是数字且数字不同 → 错（1型≠2型糖尿病、6.2≠6.25、3天≠6天）
+     * 3) 两边都写了剂量且剂量不同 → 错（丙泊酚120mg≠丙泊酚200mg）
+     * 4) 剥掉括注/剂量/剂型后缀后核心名相同 → 对（头孢呋辛钠1.5g（术前30分钟静滴）＝头孢呋辛钠1.5g，
+     *    阿莫西林＝阿莫西林胶囊；只写半截的"阿莫西林"对不上"阿莫西林克拉维酸钾"）
+     * 5) 事实校验：标准答案里的数字（化验值、时间、剂量）和阴阳性/升降标记，
+     *    抽取结果里必须都在；少一个就直接判错，不进相似度通道
+     * 6) 字符二元组相似度 ≥ 0.85 → 对（只放过错一个字、多一个空格这类差别）
+     * 7) 长度般配、不算短词条，且标准答案里的字在抽取结果里一个都没缺时，
+     *    按字符信息覆盖率 ≥ 0.55 判（模型把话说长、换个说法的情形）；缺一个字就直接否，
+     *    "斜疝→直疝"这种单字替换进不了这条
+     */
+    private boolean textMatch(String gtStr, String extStr) {
+        String gt = normalizeText(gtStr), ext = normalizeText(extStr);
+        if (gt.isEmpty() || ext.isEmpty()) return false;
+        if (gt.equals(ext)) return true;
+
+        Double gn = leadingNumber(gt), en = leadingNumber(ext);
+        if (gn != null && en != null && Double.compare(gn, en) != 0) return false;
+
+        Set<String> gd = doses(gt), ed = doses(ext);
+        if (!gd.isEmpty() && !ed.isEmpty() && !gd.equals(ed)) return false;
+
+        String gc = coreOf(gt), ec = coreOf(ext);
+        if (!gc.isEmpty() && gc.equals(ec)) return true;
+
+        if (!coversAll(numberTokens(gt), numberTokens(ext))) return false;
+        if (!coversAll(factMarkers(gt), factMarkers(ext))) return false;
+
+        if (calculateSimilarity(gt, ext) >= ENTITY_SIMILARITY_THRESHOLD) return true;
+
+        int min = Math.min(gt.length(), ext.length()), max = Math.max(gt.length(), ext.length());
+        if (min < COVERAGE_MIN_LENGTH || min < max * COVERAGE_MIN_RATIO) return false;
+        // 允许"把话说长、换个说法"，但不允许把其中某个字换掉：
+        // 右侧腹股沟斜疝 ≠ 右侧腹股沟直疝，覆盖率再高也不算对
+        if (!containsAllChars(gt, ext)) return false;
+        return coverage(gt, ext) >= TEXT_COVERAGE_THRESHOLD;
+    }
+
+    /** 标准答案里的每个字（标点和空白不计）是否都出现在抽取结果里 */
+    private boolean containsAllChars(String gt, String ext) {
+        String g = gt.replaceAll("[\\p{Punct}　]", "");
+        for (int i = 0; i < g.length(); i++) {
+            if (ext.indexOf(g.charAt(i)) < 0) return false;
         }
+        return true;
+    }
 
-        return (double) common / maxLen;
+    /** 标准答案里出现的数字（化验值、时间、剂量），抽取结果必须一个都不少 */
+    private List<String> numberTokens(String s) {
+        List<String> out = new ArrayList<>();
+        Matcher m = NUMBER_PATTERN.matcher(s);
+        while (m.find()) {
+            out.add(m.group());
+        }
+        return out;
+    }
+
+    /** 阴阳性、上下箭头这类"硬事实"标记 */
+    private List<String> factMarkers(String s) {
+        List<String> out = new ArrayList<>();
+        Matcher m = FACT_MARKER_PATTERN.matcher(s);
+        while (m.find()) {
+            out.add(m.group());
+        }
+        return out;
+    }
+
+    /** want 里每个值都得在 have 里出现同样多次（have 多出来不算错，那是精确率管的事） */
+    private boolean coversAll(List<String> want, List<String> have) {
+        List<String> rest = new ArrayList<>(have);
+        for (String w : want) {
+            if (!rest.remove(w)) return false;
+        }
+        return true;
+    }
+
+    /** 标准答案的字符二元组有多少出现在抽取结果里（1＝该写的都写到了） */
+    private double coverage(String gt, String ext) {
+        Set<String> gtBits = bigrams(gt);
+        if (gtBits.isEmpty()) return 0;
+        Set<String> extBits = bigrams(ext);
+        int covered = 0;
+        for (String g : gtBits) {
+            if (extBits.contains(g)) covered++;
+        }
+        return (double) covered / gtBits.size();
+    }
+
+    /** 这条标准答案是否带信息：null、空串、空集合都算"没这道题" */
+    private boolean isInformative(Object value) {
+        if (value == null) return false;
+        if (value instanceof String) return !((String) value).trim().isEmpty();
+        if (value instanceof Collection) return !((Collection<?>) value).isEmpty();
+        if (value instanceof Map) return !((Map<?, ?>) value).isEmpty();
+        return true;
+    }
+
+    /** 归一化：去空白，全角括号/逗号统一成半角，比较时不再被排版差异绊倒 */
+    private String normalizeText(String s) {
+        if (s == null) return "";
+        return s.replaceAll("\\s+", "")
+                .replace('（', '(').replace('）', ')')
+                .replace('，', ',').replace('、', ',').replace('；', ';');
+    }
+
+    /** 剥掉括注、剂量、剂型后缀后的"核心名"，用于同一个药/术式带不同写法的情况 */
+    private String coreOf(String s) {
+        Matcher br = BRACKET_PATTERN.matcher(s);
+        StringBuilder kept = new StringBuilder();
+        while (br.find()) {
+            // （-）、（阳性）这类带事实标记的括注本身就是内容，不能当补充说明剥掉
+            br.appendReplacement(kept, Matcher.quoteReplacement(
+                    FACT_MARKER_PATTERN.matcher(br.group()).find() ? br.group() : ""));
+        }
+        br.appendTail(kept);
+        String t = DOSE_PATTERN.matcher(kept).replaceAll("");
+        t = FORM_PATTERN.matcher(t).replaceAll("");
+        return t.replaceAll("[,,.;。]", "");
+    }
+
+    /**
+     * needle 是否作为一个独立词条出现在 hay 里（前后必须是分隔符或串首串尾）
+     * 兜住"模型把多条诊断写进一句话"的写法，同时挡住"高血压"命中"高血压性心脏病"、
+     * "阿莫西林"命中"阿莫西林克拉维酸钾"这类只对了半截的情况
+     */
+    private boolean containsAsToken(String hay, String needle) {
+        if (hay == null || needle == null || needle.isEmpty()) return false;
+        String h = normalizeText(hay), n = normalizeText(needle);
+        int from = 0;
+        while (true) {
+            int at = h.indexOf(n, from);
+            if (at < 0) return false;
+            char before = at == 0 ? ' ' : h.charAt(at - 1);
+            int end = at + n.length();
+            char after = end == h.length() ? ' ' : h.charAt(end);
+            if (!isWordChar(before) && !isWordChar(after)) return true;
+            from = at + 1;
+        }
+    }
+
+    /** 中文、字母、数字算"连着写"的字符，其余都算分隔符 */
+    private boolean isWordChar(char c) {
+        return Character.isLetterOrDigit(c);
+    }
+
+    /** 抽出所有"数字+单位"的剂量片段，两边都写了才拿来比 */
+    private Set<String> doses(String s) {
+        Set<String> out = new HashSet<>();
+        Matcher m = DOSE_PATTERN.matcher(s.toLowerCase());
+        while (m.find()) {
+            out.add(m.group().replaceAll("\\s+", ""));
+        }
+        return out;
+    }
+
+    /** 字符串开头的数字（1型糖尿病的 1、6.2 的 6.2），没有则返回 null */
+    private Double leadingNumber(String s) {
+        Matcher m = LEADING_NUMBER_PATTERN.matcher(s);
+        if (!m.find()) return null;
+        try {
+            return Double.parseDouble(m.group(1));
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 相邻两字组成的片段集合；长度 1 的串退化成单字 */
+    private Set<String> bigrams(String s) {
+        Set<String> out = new HashSet<>();
+        if (s.length() < 2) {
+            if (!s.isEmpty()) out.add(s);
+            return out;
+        }
+        for (int i = 0; i + 1 < s.length(); i++) {
+            out.add(s.substring(i, i + 2));
+        }
+        return out;
     }
 
     /**
@@ -585,25 +777,18 @@ public class EvaluationService {
         int matched = 0;
         for (String gtDiag : gtDiagnosis) {
             boolean found = false;
-            // 先精确/模糊匹配单个元素
+            // 先逐个诊断按实体名口径比
             for (String extDiag : extDiagnosis) {
-                if (fuzzyMatch(gtDiag, extDiag)) {
+                if (textMatch(gtDiag, extDiag)) {
                     found = true;
                     break;
                 }
             }
-            // 如果单个元素没匹配到，检查是否被合并到某个元素中
+            // 没单独对上，再看是否被写进了某一句里（必须成词出现）
             if (!found) {
-                // 检查ground_truth的诊断是否是大模型输出的子串
-                if (allExtracted.contains(gtDiag)) {
-                    found = true;
-                } else {
-                    // 去掉括号内容后再匹配
-                    String gtSimple = gtDiag.replaceAll("（.*?）", "").replaceAll("\\(.*?\\)", "").trim();
-                    if (!gtSimple.isEmpty() && allExtracted.contains(gtSimple)) {
-                        found = true;
-                    }
-                }
+                String gtSimple = gtDiag.replaceAll("（.*?）", "").replaceAll("\\(.*?\\)", "").trim();
+                found = containsAsToken(allExtracted, gtDiag)
+                        || (!gtSimple.isEmpty() && containsAsToken(allExtracted, gtSimple));
             }
             if (found) matched++;
         }
@@ -625,7 +810,7 @@ public class EvaluationService {
         int matched = 0;
         for (String gtName : gtMeds) {
             for (String extName : extMeds) {
-                if (fuzzyMatch(gtName, extName)) {
+                if (textMatch(gtName, extName)) {
                     matched++;
                     break;
                 }
@@ -797,13 +982,6 @@ public class EvaluationService {
         if (value == null) return "";
         // 提取数字部分
         return value.replaceAll("[^0-9.\\-]", "");
-    }
-
-    private boolean fuzzyMatch(String s1, String s2) {
-        if (s1 == null || s2 == null) return false;
-        s1 = s1.replaceAll("\\s+", "");
-        s2 = s2.replaceAll("\\s+", "");
-        return s1.contains(s2) || s2.contains(s1);
     }
 
     // ========== 分组统计 ==========
