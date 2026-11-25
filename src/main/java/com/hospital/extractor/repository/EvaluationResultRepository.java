@@ -20,6 +20,17 @@ public interface EvaluationResultRepository extends JpaRepository<EvaluationResu
     List<EvaluationResult> findByEvalBatchIdOrderByCreatedAtDesc(String evalBatchId);
 
     /**
+     * 最后落库的那条评估记录，用来把"最新批次"解析成批次ID
+     */
+    EvaluationResult findFirstByOrderByCreatedAtDescIdDesc();
+
+    /**
+     * 库里一共有多少个批次，用于说明汇总数字是不是混了历代评估
+     */
+    @Query("SELECT COUNT(DISTINCT e.evalBatchId) FROM EvaluationResult e")
+    long countEvalBatches();
+
+    /**
      * 按文档ID查询评估结果
      */
     List<EvaluationResult> findByDocumentIdOrderByCreatedAtDesc(Long documentId);

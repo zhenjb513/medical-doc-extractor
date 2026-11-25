@@ -78,12 +78,20 @@ public class EvaluationService {
     private GroundTruthLoader groundTruthLoader;
 
     /**
-     * 评估单个文档
+     * 评估单个文档。单独调用时这次评估自成一批。
      *
      * @param documentId 文档ID
      * @return 评估结果
      */
     public EvaluationResult evaluateSingle(Long documentId) {
+        return evaluateSingle(documentId, newBatchId());
+    }
+
+    /**
+     * 按给定批次ID评估。批量评估时整轮共用一个ID，否则一轮 N 份文档就产生 N 个批次，
+     * eval_batch_id 谁也对不上，"这一轮的结果"无从查起。
+     */
+    EvaluationResult evaluateSingle(Long documentId, String evalBatchId) {
         Optional<Document> docOpt = documentRepository.findById(documentId);
         if (docOpt.isEmpty()) {
             log.error("文档不存在: {}", documentId);
@@ -117,7 +125,7 @@ public class EvaluationService {
 
         // 保存评估结果
         EvaluationResult result = new EvaluationResult();
-        result.setEvalBatchId(UUID.randomUUID().toString().substring(0, 8));
+        result.setEvalBatchId(evalBatchId);
         result.setDocumentId(documentId);
         result.setDocumentName(document.getFileName());
         result.setDocCategory(document.getDocCategory());
@@ -147,14 +155,15 @@ public class EvaluationService {
      */
     public BatchReport evaluateAll() {
         List<Document> completedDocs = documentRepository.findByExtractStatus("COMPLETED");
-        log.info("开始批量评估，共 {} 份已完成抽取的文档", completedDocs.size());
+        String batchId = newBatchId();
+        log.info("开始批量评估，批次ID: {}，共 {} 份已完成抽取的文档", batchId, completedDocs.size());
 
         List<EvaluationResult> results = new ArrayList<>();
         int successCount = 0;
         int skipCount = 0;
 
         for (Document doc : completedDocs) {
-            EvaluationResult result = evaluateSingle(doc.getId());
+            EvaluationResult result = evaluateSingle(doc.getId(), batchId);
             if (result != null) {
                 results.add(result);
                 successCount++;
@@ -165,6 +174,7 @@ public class EvaluationService {
 
         // 生成汇总报告
         BatchReport report = new BatchReport();
+        report.setEvalBatchId(batchId);
         report.setTotalDocuments(completedDocs.size());
         report.setEvaluatedDocuments(successCount);
         report.setSkippedDocuments(skipCount);
@@ -174,7 +184,7 @@ public class EvaluationService {
         report.setCrossGroup(crossGroup(results, completedDocs));
         report.setDetails(results);
 
-        log.info("批量评估完成: 评估{}份, 跳过{}份", successCount, skipCount);
+        log.info("批量评估完成: 批次{}: 评估{}份, 跳过{}份", batchId, successCount, skipCount);
         return report;
     }
 
@@ -185,6 +195,11 @@ public class EvaluationService {
      */
     public GroupMetrics summarize(List<EvaluationResult> results) {
         return calculateGroupMetrics(results);
+    }
+
+    /** 一轮评估一个批次ID（沿用原来的 8 位长度，不另起格式） */
+    static String newBatchId() {
+        return UUID.randomUUID().toString().substring(0, 8);
     }
 
     /**
@@ -1162,6 +1177,8 @@ public class EvaluationService {
 
     @lombok.Data
     public static class BatchReport {
+        /** 整轮共用的批次ID，配合 GET /api/evaluation/batch/{batchId} 把这一轮捞回来 */
+        private String evalBatchId;
         private int totalDocuments;
         private int evaluatedDocuments;
         private int skippedDocuments;

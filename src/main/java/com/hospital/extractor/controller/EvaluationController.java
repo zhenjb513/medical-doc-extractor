@@ -109,25 +109,51 @@ public class EvaluationController {
     }
 
     /**
-     * 获取评估汇总统计（按格式分组、按类型分组）
-     * GET /api/evaluation/summary
+     * 获取评估汇总统计（整体平均 + 按文档类型分组）
+     * GET /api/evaluation/summary            默认：最新一轮评估
+     * GET /api/evaluation/summary?batch=xxx  指定批次
+     * GET /api/evaluation/summary?batch=all  库里所有批次混算——数字不再对应任何一次完整评估，
+     *                                        要对外引用就别用这条
      */
     @GetMapping("/summary")
-    public ApiResponse<Map<String, Object>> getSummary() {
-        log.info("获取评估汇总统计");
+    public ApiResponse<Map<String, Object>> getSummary(
+            @RequestParam(value = "batch", required = false) String batch) {
 
-        List<EvaluationResult> allResults = evaluationResultRepository.findAll();
+        String scope;
+        String batchId;
+        List<EvaluationResult> results;
+
+        if ("all".equalsIgnoreCase(batch)) {
+            scope = "all";
+            batchId = null;
+            results = evaluationResultRepository.findAll();
+        } else if (batch != null && !batch.isBlank()) {
+            scope = "batch";
+            batchId = batch.trim();
+            results = evaluationResultRepository.findByEvalBatchIdOrderByCreatedAtDesc(batchId);
+        } else {
+            scope = "latest";
+            EvaluationResult newest = evaluationResultRepository.findFirstByOrderByCreatedAtDescIdDesc();
+            batchId = newest == null ? null : newest.getEvalBatchId();
+            results = batchId == null ? List.of()
+                    : evaluationResultRepository.findByEvalBatchIdOrderByCreatedAtDesc(batchId);
+        }
+
+        log.info("获取评估汇总统计: scope={}, batch={}, 命中 {} 条", scope, batchId, results.size());
 
         Map<String, Object> summary = new HashMap<>();
-        summary.put("totalEvaluations", allResults.size());
+        summary.put("scope", scope);
+        summary.put("evalBatchId", batchId);
+        summary.put("batchCount", evaluationResultRepository.countEvalBatches());
+        summary.put("totalEvaluations", results.size());
 
-        if (allResults.isEmpty()) {
+        if (results.isEmpty()) {
             return ApiResponse.success(summary);
         }
 
         // 整体平均走 EvaluationService.summarize：某项在这份文档上没评（库里是 NULL）
         // 就不参与平均，也不再被当成 0 拉低总数
-        EvaluationService.GroupMetrics overall = evaluationService.summarize(allResults);
+        EvaluationService.GroupMetrics overall = evaluationService.summarize(results);
         summary.put("avgFieldRecall", overall.getAvgFieldRecall());
         summary.put("avgFieldPrecision", overall.getAvgFieldPrecision());
         summary.put("avgF1Score", overall.getAvgF1Score());
@@ -139,7 +165,7 @@ public class EvaluationController {
         summary.put("metricSampleCount", overall.getMetricSampleCount());
 
         // 按文档类型分组
-        Map<String, List<EvaluationResult>> byType = allResults.stream()
+        Map<String, List<EvaluationResult>> byType = results.stream()
                 .filter(r -> r.getDocCategory() != null)
                 .collect(java.util.stream.Collectors.groupingBy(EvaluationResult::getDocCategory));
 
