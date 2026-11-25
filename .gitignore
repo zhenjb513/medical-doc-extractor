@@ -50,3 +50,6 @@ uploads/
 
 ### Local Config (secrets) ###
 **/application-local.yml
+
+### 本地验证脚本与输出（离线跑测试/变异检验用，不属于交付物） ###
+.p1/
