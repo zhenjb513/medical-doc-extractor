@@ -51,18 +51,26 @@ public class DocumentService {
             throw new IllegalArgumentException("上传文件不能为空");
         }
 
-        String originalFileName = file.getOriginalFilename();
-        log.info("开始上传文档: {}", originalFileName);
+        String safeFileName = sanitizeFileName(file.getOriginalFilename());
+        String fileType = detectFileType(safeFileName);
+        if ("UNKNOWN".equals(fileType)) {
+            throw new IllegalArgumentException("不支持的文件类型: " + safeFileName
+                    + "；支持 pdf、doc/docx、png/jpg/jpeg/bmp/tiff、txt/md");
+        }
+        log.info("开始上传文档: {}", safeFileName);
 
         // 确保上传目录存在
-        Path uploadDir = Path.of(uploadPath);
+        Path uploadDir = Path.of(uploadPath).toAbsolutePath().normalize();
         if (!Files.exists(uploadDir)) {
             Files.createDirectories(uploadDir);
         }
 
         // 生成唯一文件名，避免重名
-        String uniqueFileName = UUID.randomUUID().toString().substring(0, 8) + "_" + originalFileName;
-        Path targetPath = uploadDir.resolve(uniqueFileName);
+        String uniqueFileName = UUID.randomUUID().toString().substring(0, 8) + "_" + safeFileName;
+        Path targetPath = uploadDir.resolve(uniqueFileName).normalize();
+        if (!targetPath.startsWith(uploadDir)) {
+            throw new IllegalArgumentException("非法的文件名: " + file.getOriginalFilename());
+        }
 
         // 保存文件
         Files.copy(file.getInputStream(), targetPath, StandardCopyOption.REPLACE_EXISTING);
@@ -70,8 +78,8 @@ public class DocumentService {
 
         // 创建文档实体
         Document document = new Document();
-        document.setFileName(originalFileName);
-        document.setFileType(detectFileType(originalFileName));
+        document.setFileName(safeFileName);
+        document.setFileType(fileType);
         document.setFileSize(file.getSize());
         document.setFilePath(targetPath.toString());
         document.setPageCount(0);
@@ -198,8 +206,28 @@ public class DocumentService {
     }
 
     /**
-     * 检测文件类型
+     * 客户端给的文件名可以带路径分隔（`../../x.html`、`C:\\temp\\x.doc`），直接拼进保存路径就能写到
+     * 上传目录外面。这里只取最后一段、去掉上跳和 Windows 不允许的字符；中文名照常保留，
+     * 因为 test_docs 和 ground_truth 都靠这个名字对得上。
      */
+    static String sanitizeFileName(String raw) {
+        if (raw == null || raw.isBlank()) {
+            throw new IllegalArgumentException("文件名为空，无法保存");
+        }
+        String unixStyle = raw.replace('\\', '/');
+        String name = unixStyle.substring(unixStyle.lastIndexOf('/') + 1);
+        name = name.replaceAll("[\\x00-\\x1F<>:\"|?*]", "_");
+        while (name.contains("..")) {
+            name = name.replace("..", "");
+        }
+        name = name.trim();
+        if (name.isEmpty() || ".".equals(name)) {
+            throw new IllegalArgumentException("文件名清洗后没有留下可用名称: " + raw);
+        }
+        return name.length() > 150 ? name.substring(0, 150) : name;
+    }
+
+    /** 检测文件类型 */
     private String detectFileType(String fileName) {
         String lower = fileName.toLowerCase();
         if (lower.endsWith(".pdf")) return "PDF";

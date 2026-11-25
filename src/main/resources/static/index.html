@@ -379,6 +379,16 @@ async function refreshDocs() {
   }
 }
 
+// ========== 渲染 ==========
+// 文件名和抽取结果都是外部内容（上传方、文档正文喂给模型后再返回），
+// 直接塞进 innerHTML 等于让它们在页面里当 HTML 跑，一律先转义
+function esc(value) {
+  if (value === null || value === undefined) return '';
+  return String(value).replace(/[&<>"']/g, c => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  })[c]);
+}
+
 function renderDocTable(docs) {
   const tbody = document.getElementById('docTableBody');
   if (!docs.length) {
@@ -390,14 +400,15 @@ function renderDocTable(docs) {
     const statusBadge = getStatusBadge(d.extractStatus);
     const conf = d.confidenceScore ? (d.confidenceScore * 100).toFixed(1) + '%' : '-';
     const sizeKB = (d.fileSize / 1024).toFixed(1) + 'KB';
+    const shownName = d.fileName.length > 25 ? d.fileName.substring(0,25)+'...' : d.fileName;
     return `<tr>
       <td>${d.id}</td>
-      <td title="${d.fileName}">${d.fileName.length > 25 ? d.fileName.substring(0,25)+'...' : d.fileName}</td>
-      <td><span class="badge ${fmtBadge.cls}">${fmtBadge.text}</span></td>
+      <td title="${esc(d.fileName)}">${esc(shownName)}</td>
+      <td><span class="badge ${fmtBadge.cls}">${esc(fmtBadge.text)}</span></td>
       <td>${sizeKB}</td>
       <td>${d.pageCount || '-'}</td>
-      <td>${d.docCategory || '-'}</td>
-      <td><span class="badge ${statusBadge.cls}">${statusBadge.text}</span></td>
+      <td>${esc(d.docCategory || '-')}</td>
+      <td><span class="badge ${statusBadge.cls}">${esc(statusBadge.text)}</span></td>
       <td>${conf}</td>
       <td>
         <button class="btn btn-primary btn-sm" onclick="triggerExtract(${d.id})">抽取</button>
@@ -490,8 +501,8 @@ async function loadResultDocList() {
       }
       list.innerHTML = completed.map(d => `
         <div class="doc-item ${currentResultDocId === d.id ? 'selected' : ''}" onclick="viewResult(${d.id})">
-          <div class="name">${d.fileName}</div>
-          <div class="meta">${d.fileType} · ${d.docCategory || '未知'} · 置信度 ${d.confidenceScore ? (d.confidenceScore*100).toFixed(1)+'%' : '-'}</div>
+          <div class="name">${esc(d.fileName)}</div>
+          <div class="meta">${esc(d.fileType)} · ${esc(d.docCategory || '未知')} · 置信度 ${d.confidenceScore ? (d.confidenceScore*100).toFixed(1)+'%' : '-'}</div>
         </div>
       `).join('');
     }
@@ -508,12 +519,12 @@ async function viewResult(docId) {
       const r = data.data;
       document.getElementById('resultDetail').innerHTML = `
         <div style="margin-bottom:12px;">
-          <strong>${r.fileName}</strong><br>
-          <span class="badge ${getStatusBadge(r.extractStatus).cls}">${getStatusBadge(r.extractStatus).text}</span>
-          <span class="badge" style="background:#E3F2FD;color:#1565C0;">${r.docCategory || ''}</span>
+          <strong>${esc(r.fileName)}</strong><br>
+          <span class="badge ${getStatusBadge(r.extractStatus).cls}">${esc(getStatusBadge(r.extractStatus).text)}</span>
+          <span class="badge" style="background:#E3F2FD;color:#1565C0;">${esc(r.docCategory || '')}</span>
           <span style="margin-left:10px;color:#78909C;">置信度: ${r.confidenceScore ? (r.confidenceScore*100).toFixed(1)+'%' : '-'}</span>
         </div>
-        <div class="result-json">${JSON.stringify(r.extractResult, null, 2)}</div>
+        <div class="result-json">${esc(JSON.stringify(r.extractResult, null, 2))}</div>
       `;
     }
   } catch (e) { console.error(e); }
@@ -554,7 +565,7 @@ function renderBatchReport(report) {
   if (report.groupByFileFormat) {
     const rows = Object.entries(report.groupByFileFormat).map(([k, v]) => `
       <tr>
-        <td><span class="badge ${getFileBadge(k).cls}">${k}</span></td>
+        <td><span class="badge ${getFileBadge(k).cls}">${esc(k)}</span></td>
         <td>${v.sampleCount}</td>
         <td>${pct(v.avgFieldRecall)}</td>
         <td>${pct(v.avgFieldPrecision)}</td>
@@ -571,7 +582,7 @@ function renderBatchReport(report) {
   if (report.groupByDocType) {
     const rows = Object.entries(report.groupByDocType).map(([k, v]) => `
       <tr>
-        <td>${k}</td>
+        <td>${esc(k)}</td>
         <td>${v.sampleCount}</td>
         <td>${pct(v.avgFieldRecall)}</td>
         <td>${pct(v.avgFieldPrecision)}</td>
@@ -589,8 +600,8 @@ function renderBatchReport(report) {
     detailBody.innerHTML = report.details.map(r => `
       <tr>
         <td>${r.id}</td>
-        <td>${r.documentName}</td>
-        <td>${r.docCategory || '-'}</td>
+        <td>${esc(r.documentName)}</td>
+        <td>${esc(r.docCategory || '-')}</td>
         <td>${pct(r.fieldRecall)}</td>
         <td>${pct(r.fieldPrecision)}</td>
         <td>${pct(r.f1Score)}</td>

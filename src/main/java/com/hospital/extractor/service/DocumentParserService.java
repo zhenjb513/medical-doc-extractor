@@ -75,7 +75,8 @@ public class DocumentParserService {
             long duration = System.currentTimeMillis() - startTime;
             result.setDurationMs(duration);
             log.info("文档解析完成: {}, 耗时{}ms, 文本长度{}字符, 使用OCR: {}",
-                    file.getName(), duration, result.getText().length(), result.isOcrUsed());
+                    file.getName(), duration,
+                    result.getText() == null ? 0 : result.getText().length(), result.isOcrUsed());
 
             return result;
 
@@ -423,6 +424,9 @@ public class DocumentParserService {
             ParseResult result = new ParseResult();
             result.setSuccess(false);
             result.setErrorMessage(errorMessage);
+            // text 留 null 的话，parse() 里那行"文本长度"日志会先抛 NPE，
+            // 真正的失败原因（比如"不支持的文件类型"）就被"解析异常: null"顶掉
+            result.setText("");
             return result;
         }
     }
