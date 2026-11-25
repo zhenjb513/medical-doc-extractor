@@ -4,6 +4,8 @@ import com.hospital.extractor.dto.DocumentCategory;
 import com.hospital.extractor.dto.ExtractionStatus;
 import com.hospital.extractor.entity.Document;
 import com.hospital.extractor.repository.DocumentRepository;
+import com.hospital.extractor.repository.EvaluationResultRepository;
+import com.hospital.extractor.repository.ExtractionHistoryRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -11,6 +13,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.File;
@@ -33,6 +36,12 @@ public class DocumentService {
 
     @Autowired
     private DocumentRepository documentRepository;
+
+    @Autowired
+    private ExtractionHistoryRepository extractionHistoryRepository;
+
+    @Autowired
+    private EvaluationResultRepository evaluationResultRepository;
 
     @Autowired
     private DocumentParserService documentParserService;
@@ -152,8 +161,13 @@ public class DocumentService {
     }
 
     /**
-     * 删除文档
+     * 删除文档：先清子记录、再删主记录，最后删磁盘上的原件。
+     *
+     * 三张表之间没有配 JPA 关系，唯一的自动级联是 sql/01-create-tables.sql 里的
+     * FOREIGN KEY ... ON DELETE CASCADE。表要是由 Hibernate ddl-auto 建出来的（没有那些外键），
+     * 不显式删就会留下一堆指向空气的抽取历史和评估结果。
      */
+    @Transactional
     public boolean delete(Long id) {
         Optional<Document> docOpt = documentRepository.findById(id);
         if (docOpt.isEmpty()) {
@@ -162,17 +176,20 @@ public class DocumentService {
 
         Document document = docOpt.get();
 
-        // 删除文件
+        extractionHistoryRepository.deleteByDocumentId(id);
+        evaluationResultRepository.deleteByDocumentId(id);
+        documentRepository.delete(document);
+        log.info("已删除文档记录及其抽取历史、评估结果: {}", id);
+
+        // 库里的引用清掉之后再动文件：文件万一删不掉，至少有地方能看到路径手工清理，
+        // 而不是留下一条指向不存在文件的文档记录
         try {
             Files.deleteIfExists(Path.of(document.getFilePath()));
             log.info("已删除文件: {}", document.getFilePath());
         } catch (IOException e) {
-            log.warn("删除文件失败: {}", e.getMessage());
+            log.warn("文档记录已删除，但文件没删掉，需要手工清理: {}（{}）",
+                    document.getFilePath(), e.getMessage());
         }
-
-        // 删除数据库记录（级联删除抽取历史和评估结果）
-        documentRepository.delete(document);
-        log.info("已删除文档记录: {}", id);
 
         return true;
     }

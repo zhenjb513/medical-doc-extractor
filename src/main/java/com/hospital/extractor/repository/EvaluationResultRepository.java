@@ -36,6 +36,11 @@ public interface EvaluationResultRepository extends JpaRepository<EvaluationResu
     List<EvaluationResult> findByDocumentIdOrderByCreatedAtDesc(Long documentId);
 
     /**
+     * 删除文档时清掉它的评估结果，理由同 ExtractionHistoryRepository.deleteByDocumentId
+     */
+    void deleteByDocumentId(Long documentId);
+
+    /**
      * 查询所有批次ID（去重，按时间倒序）
      */
     @Query("SELECT DISTINCT e.evalBatchId FROM EvaluationResult e ORDER BY e.createdAt DESC")
