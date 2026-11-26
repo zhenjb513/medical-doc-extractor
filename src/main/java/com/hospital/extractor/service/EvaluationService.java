@@ -920,9 +920,12 @@ public class EvaluationService {
             for (Map.Entry<String, Object> entry : resultsMap.entrySet()) {
                 if (entry.getValue() instanceof Map) {
                     Map<String, Object> item = (Map<String, Object>) entry.getValue();
-                    // 添加项目名称
-                    item.put("itemName", entry.getKey());
-                    items.add(item);
+                    // 项目名是本方法临时造的，必须写在副本上：传进来的 map 要么是 Document.extractResult
+                    // 那个活的 LinkedHashMap（托管状态下改它就是改待写回的数据），要么是 GroundTruthLoader
+                    // 缓存里的同一个实例，直接 put 等于把内部键种进源数据
+                    Map<String, Object> copy = new LinkedHashMap<>(item);
+                    copy.put("itemName", entry.getKey());
+                    items.add(copy);
                 }
             }
             return items;
