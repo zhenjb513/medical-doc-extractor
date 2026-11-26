@@ -10,6 +10,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -31,15 +32,10 @@ public class DocumentController {
      * POST /api/document/upload
      */
     @PostMapping("/upload")
-    public ApiResponse<Document> upload(@RequestParam("file") MultipartFile file) {
-        try {
-            log.info("收到文档上传请求: {}", file.getOriginalFilename());
-            Document document = documentService.upload(file);
-            return ApiResponse.success("上传成功", document);
-        } catch (Exception e) {
-            log.error("文档上传失败: {}", e.getMessage(), e);
-            return ApiResponse.error("上传失败: " + e.getMessage());
-        }
+    public ApiResponse<Document> upload(@RequestParam("file") MultipartFile file) throws IOException {
+        log.info("收到文档上传请求: {}", file.getOriginalFilename());
+        Document document = documentService.upload(file);
+        return ApiResponse.success("上传成功", document);
     }
 
     /**

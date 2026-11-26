@@ -144,7 +144,7 @@ public class ExtractionController {
     public ApiResponse<Map<String, Object>> batchExtract(@RequestBody Map<String, List<Long>> request) {
         List<Long> documentIds = request.get("documentIds");
         if (documentIds == null || documentIds.isEmpty()) {
-            return ApiResponse.error("文档ID列表不能为空");
+            return ApiResponse.error(400, "文档ID列表不能为空");
         }
 
         log.info("批量抽取, 文档数量: {}", documentIds.size());
@@ -170,11 +170,12 @@ public class ExtractionController {
                     failedCount++;
                 }
             } catch (Exception e) {
-                log.error("批量抽取异常, 文档ID: {}, 错误: {}", documentId, e.getMessage());
+                // 一份失败不影响其余，但异常原文可能带服务器路径或模型返回的病历内容，只进日志不进响应
+                log.error("批量抽取异常, 文档ID: {}", documentId, e);
                 Map<String, Object> item = new HashMap<>();
                 item.put("documentId", documentId);
                 item.put("success", false);
-                item.put("errorMessage", e.getMessage());
+                item.put("errorMessage", "抽取异常，详细原因见服务端日志（" + e.getClass().getSimpleName() + "）");
                 results.add(item);
                 failedCount++;
             }

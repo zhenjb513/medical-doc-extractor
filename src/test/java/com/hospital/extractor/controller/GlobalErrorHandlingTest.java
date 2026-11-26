@@ -1,0 +1,192 @@
+package com.hospital.extractor.controller;
+
+import com.hospital.extractor.config.GlobalExceptionHandler;
+import com.hospital.extractor.entity.Document;
+import com.hospital.extractor.repository.EvaluationResultRepository;
+import com.hospital.extractor.service.DocumentService;
+import com.hospital.extractor.service.EvaluationService;
+import com.hospital.extractor.service.ExtractionService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 错误响应的两件事：HTTP 状态要说真话，异常原文不能流到前端。
+ * 用 standalone MockMvc，不起 Spring 上下文、不连库、不调模型。
+ */
+class GlobalErrorHandlingTest {
+
+    private DocumentService documentService;
+    private ExtractionService extractionService;
+    private EvaluationService evaluationService;
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        documentService = Mockito.mock(DocumentService.class);
+        extractionService = Mockito.mock(ExtractionService.class);
+        evaluationService = Mockito.mock(EvaluationService.class);
+
+        DocumentController documentController = new DocumentController();
+        ReflectionTestUtils.setField(documentController, "documentService", documentService);
+
+        ExtractionController extractionController = new ExtractionController();
+        ReflectionTestUtils.setField(extractionController, "extractionService", extractionService);
+        ReflectionTestUtils.setField(extractionController, "documentService", documentService);
+
+        EvaluationController evaluationController = new EvaluationController();
+        ReflectionTestUtils.setField(evaluationController, "evaluationService", evaluationService);
+        ReflectionTestUtils.setField(evaluationController, "evaluationResultRepository",
+                Mockito.mock(EvaluationResultRepository.class));
+
+        mvc = MockMvcBuilders.standaloneSetup(documentController, extractionController, evaluationController)
+                .setControllerAdvice(new GlobalExceptionHandler())
+                .build();
+    }
+
+    private static MockMultipartFile pdf() {
+        return new MockMultipartFile("file", "出院小结-张三.pdf", "application/pdf", new byte[]{1});
+    }
+
+    @Test
+    @DisplayName("服务层自己抛的校验文案可以回前端，状态是 400")
+    void validationMessageSurvives() throws Exception {
+        Mockito.when(documentService.upload(any(MultipartFile.class)))
+                .thenThrow(new IllegalArgumentException("不支持的文件类型: x.exe"));
+
+        mvc.perform(multipart("/api/document/upload").file(pdf()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message", containsString("不支持的文件类型")));
+    }
+
+    @Test
+    @DisplayName("IOException 的原文不外泄，只留通用提示")
+    void unexpectedFailureStaysServerSide() throws Exception {
+        // 异常文本故意写成「一看就不该给客户端」的样子
+        Mockito.when(documentService.upload(any(MultipartFile.class)))
+                .thenThrow(new IOException("D:\\AI\\uploads\\3f2a_出院小结.pdf 被占用"));
+
+        mvc.perform(multipart("/api/document/upload").file(pdf()))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value(500))
+                .andExpect(jsonPath("$.message", not(containsString("uploads"))))
+                .andExpect(jsonPath("$.message", not(containsString("出院小结"))));
+    }
+
+    @Test
+    @DisplayName("控制器写死的 error(404,…) 也会真的回 404，不再是 200")
+    void bodyCodeAndHttpStatusAgree() throws Exception {
+        Mockito.when(documentService.getById(9L)).thenReturn(Optional.empty());
+
+        mvc.perform(get("/api/document/9"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value(404));
+    }
+
+    @Test
+    @DisplayName("正常返回仍是 200，没被状态同步误伤")
+    void successPathUnaffected() throws Exception {
+        Document doc = new Document();
+        doc.setId(7L);
+        doc.setFileName("出院小结-心内科-张三.pdf");
+        Mockito.when(documentService.getById(7L)).thenReturn(Optional.of(doc));
+
+        mvc.perform(get("/api/document/7"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(200))
+                .andExpect(jsonPath("$.data.fileName").value("出院小结-心内科-张三.pdf"));
+    }
+
+    @Test
+    @DisplayName("批量抽取里一份抛异常：整批照常返回，但异常原文不进响应")
+    void batchItemFailureIsReportedWithoutRawText() throws Exception {
+        Mockito.when(extractionService.extract(1L))
+                .thenThrow(new IllegalStateException("模型输出无法解析: {\"chiefComplaint\":\"上腹痛3天\"}"));
+        Mockito.when(extractionService.extract(2L)).thenReturn(
+                ExtractionService.ExtractionResult.success(Map.of("diagnosis", "冠心病"), 120L, 0));
+
+        mvc.perform(post("/api/extraction/batch")
+                        .contentType("application/json")
+                        .content("{\"documentIds\":[1,2]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(2))
+                .andExpect(jsonPath("$.data.successCount").value(1))
+                .andExpect(jsonPath("$.data.failedCount").value(1))
+                .andExpect(jsonPath("$.data.results[0].success").value(false))
+                .andExpect(jsonPath("$.data.results[0].errorMessage", containsString("IllegalStateException")))
+                .andExpect(jsonPath("$.data.results[0].errorMessage", not(containsString("上腹痛"))))
+                .andExpect(jsonPath("$.data.results[1].success").value(true));
+    }
+
+    @Test
+    @DisplayName("批量参数为空是客户端错误，不再默认 500 装成服务端故障")
+    void emptyBatchIsClientError() throws Exception {
+        mvc.perform(post("/api/extraction/batch")
+                        .contentType("application/json")
+                        .content("{\"documentIds\":[]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400));
+
+        Mockito.verifyNoInteractions(extractionService);
+    }
+
+    @Test
+    @DisplayName("上传超限回 413，响应体仍是同一套结构")
+    void oversizedUploadIsTooLarge() throws Exception {
+        Mockito.when(documentService.upload(any(MultipartFile.class)))
+                .thenThrow(new MaxUploadSizeExceededException(52428800L));
+
+        mvc.perform(multipart("/api/document/upload").file(pdf()))
+                .andExpect(status().isPayloadTooLarge())
+                .andExpect(jsonPath("$.code").value(413))
+                .andExpect(jsonPath("$.message", containsString("上传大小限制")));
+    }
+
+    @Test
+    @DisplayName("请求体本身写坏时仍是 4xx，没被兜底的 500 吞掉")
+    void springOwnRequestErrorsKeepTheirStatus() throws Exception {
+        // 非法 JSON：这个异常发生在进控制器方法之前，全靠继承 ResponseEntityExceptionHandler 才不被 Exception 兜底吃掉
+        mvc.perform(post("/api/extraction/batch")
+                        .contentType("application/json")
+                        .content("{\"documentIds\":[,]"))
+                .andExpect(status().isBadRequest());
+
+        // 缺 file 部件：同理，400 而不是 500
+        mvc.perform(multipart("/api/document/upload"))
+                .andExpect(status().isBadRequest());
+
+        Mockito.verifyNoInteractions(extractionService);
+    }
+
+    @Test
+    @DisplayName("评测不出结果回 400：是这份文档评测不了，不是服务坏了")
+    void unEvaluatableDocumentIsClientError() throws Exception {
+        Mockito.when(evaluationService.evaluateSingle(3L)).thenReturn(null);
+
+        mvc.perform(post("/api/evaluation/3/evaluate"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message", containsString("未抽取完成")));
+    }
+}

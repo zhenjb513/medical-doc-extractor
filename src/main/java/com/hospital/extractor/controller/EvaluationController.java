@@ -37,7 +37,8 @@ public class EvaluationController {
 
         EvaluationResult result = evaluationService.evaluateSingle(documentId);
         if (result == null) {
-            return ApiResponse.error("评估失败：文档未抽取完成或未找到ground truth");
+            // 请求已受理、只是这份文档当前评测不了（未抽取成功/缺标准答案），所以给 4xx 而不是 500
+            return ApiResponse.error(400, "评估失败：文档未抽取完成或未找到ground truth");
         }
 
         return ApiResponse.success("评估成功", result);
