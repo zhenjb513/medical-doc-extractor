@@ -28,7 +28,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    # 不开 show-sql：它把语句原样打到 System.out，和下面 org.hibernate.SQL 的 DEBUG
+    # 是同一条打印两遍，且没有时间戳和线程名。留 logger 那一份就够了
     properties:
       hibernate:
         format_sql: true
