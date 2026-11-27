@@ -166,7 +166,8 @@ class ExtractionFailureClassificationTest {
         String record = runAndCaptureError();
 
         // 实测 NonTransientAiException 的消息对 401 只有 "401 - "，厂商那句 InvalidApiKey 根本没进来，
-        // 所以分类不能依赖 body，只能靠状态码
+        // 所以分类不能依赖 body，只能靠状态码。假服务器量过一次之后，又拿故意写错的密钥打过真实端点，
+        // 交进 catch 的仍然是 "401 - "（厂商的 body 只有 curl 抓得到）
         assertThat(record).startsWith("PROVIDER_REJECTED: ").contains("http=401")
                 .doesNotContain("providerCode=");
     }

@@ -4,9 +4,12 @@ package com.hospital.extractor.dto;
  * 抽取失败原因分类。
  * <p>
  * 加这个之前，{@code document.error_message} 存的是 {@code e.getMessage()} 原样，也就是大模型厂商那句
- * 错误原文。用本机假服务器驱动真实 SDK 量过（不联网）：HTTP 4xx 一律包成
+ * 错误原文。先用本机假服务器驱动真实 SDK 量过（不联网），再拿故意写错的密钥打真实端点复核（网关在鉴权
+ * 阶段就拒、模型没跑，不产生费用）：HTTP 4xx 一律包成
  * {@code NonTransientAiException: "<状态码> - <整个响应体>"}，SDK 不做二次加工，body 里有什么就带什么；
- * 401 那类更糟——响应体直接被丢掉，只剩 {@code "401 - "}，等于存了句没用的话。
+ * 401 那类更糟——响应体直接被丢掉，只剩 {@code "401 - "}，等于存了句没用的话。真实 401 的响应体
+ * （{@code {"code":"InvalidApiKey","message":"Invalid API-key provided.","request_id":"..."}}）是
+ * curl 能抓到、SDK 抓不到的，所以 {@code PROVIDER_REJECTED} 这条的可用信息只有状态码。
  * <p>
  * 阿里官方样例里 {@code DataInspectionFailed} 的 message 是固定文案 + 文档链接 + {@code request_id}，
  * 没有把病历原文写进去（「厂商会回显输入内容」是我加严的假设，未证实）；但官方自己的排障要求是
@@ -25,7 +28,7 @@ public enum ExtractionFailureCode {
     BAD_DOCUMENT_STATE("文档状态或类型不可用", 409, "重新解析该文档，或修正 document.doc_category"),
 
     /** 厂商明确拒绝这次请求（鉴权失败、额度、内容审核、输入超长），属于配置或数据问题，不是网络抖动 */
-    PROVIDER_REJECTED("模型服务拒绝请求", 422, "看 providerCode：InvalidApiKey 查密钥，Throttling 改小并发，DataInspectionFailed 换个文档试"),
+    PROVIDER_REJECTED("模型服务拒绝请求", 422, "看 http：401 查密钥（这类没有 providerCode，SDK 把响应体丢了）、403 查欠费或权限、404 查模型名、429 改小并发"),
 
     /** 连不上、超时、5xx —— 这类 SDK 自己会按 2s/10s/50s/180s 退避重试到 10 次，所以耗时会是分钟级 */
     PROVIDER_UNAVAILABLE("模型服务不可达或返回错误", 503, "看 ms 判断是不是重试到超时；确认出网和 base-url 配置"),

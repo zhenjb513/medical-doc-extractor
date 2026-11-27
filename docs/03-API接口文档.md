@@ -582,10 +582,14 @@ HTTP 4xx 抛 `NonTransientAiException`、5xx 抛 `TransientAiException`（SDK �
 
 **厂商返回的错误正文一律不入库**。实测到的是 SDK 会把整个响应体原样搬进异常消息（4xx 那类是
 `"400 - {…整个 body…}"`），而 401 那类更把 body 整个丢掉、只剩 `"401 - "`——也就是说响应体既不可控
-也不可靠。阿里官方样例里 `DataInspectionFailed` 的 `message` 是固定文案加一个文档链接，**没有**回显
-被拦内容；「厂商可能把业务数据写进 message」是按最坏情况做的假设（官方排障章节自己也要求
-「对日志、请求与响应中的业务数据脱敏」）。要查具体原因看服务端日志的完整堆栈；`ex` 字段给的是
-最里层异常类名，`providerCode` 只取厂商错误码那一个字段（限字母、数字、`.` `_` `-`，最长 48 字符）。
+也不可靠。这条在真实端点上复核过：故意用写错的密钥打一次（网关在鉴权阶段就拒、模型没跑，不产生费用），
+`curl -i` 抓到厂商确实回了 `{"code":"InvalidApiKey","message":"Invalid API-key provided.","request_id":"…"}`，
+但 SDK 交给我们 `catch` 的仍然只有 `"401 - "`，所以 401 这一档能用的信息只有状态码。阿里官方样例里
+`DataInspectionFailed` 的 `message` 是固定文案加一个文档链接，**没有**回显被拦内容；「厂商可能把业务数据
+写进 message」是按最坏情况做的假设（官方排障章节自己也要求「对日志、请求与响应中的业务数据脱敏」），
+真实 401 那次没有回显输入，但它是空 body，既不能证实也不能推翻这个假设。要查具体原因看服务端日志的完整
+堆栈；`ex` 字段给的是最里层异常类名，`providerCode` 只取厂商错误码那一个字段（限字母、数字、`.` `_` `-`，
+最长 48 字符）。
 
 #### 和官方错误码表的对应关系
 
@@ -596,7 +600,7 @@ HTTP 4xx 抛 `NonTransientAiException`、5xx 抛 `TransientAiException`（SDK �
 | 官方分组 | 代表错误码 | SDK 抛的异常 | 本项目的类别 |
 |---|---|---|---|
 | 400 | `InvalidParameter`、`DataInspectionFailed`、`Arrearage`、`BadRequest.TooLarge` | `NonTransientAiException` | `PROVIDER_REJECTED` |
-| 401 | `InvalidApiKey`、`UNAUTHORIZED` | 同上，但**响应体被 SDK 丢掉**，`providerCode` 会是空 | `PROVIDER_REJECTED` |
+| 401 | `InvalidApiKey`、`UNAUTHORIZED` | 同上，但**响应体被 SDK 丢掉**，`providerCode` 会是空（真实端点已复核） | `PROVIDER_REJECTED` |
 | 403 | `AccessDenied`、`Model.AccessDenied`、`AccountOverdue` | `NonTransientAiException` | `PROVIDER_REJECTED` |
 | 404 | `ModelNotFound`、`WorkSpaceNotFound` | `NonTransientAiException` | `PROVIDER_REJECTED` |
 | 405 / 409 / 413 / 415 / 430 | `Conflict`、`RequestEntityTooLarge`、`Audio.DecoderError` | `NonTransientAiException` | `PROVIDER_REJECTED` |
@@ -607,7 +611,8 @@ HTTP 4xx 抛 `NonTransientAiException`、5xx 抛 `TransientAiException`（SDK �
 三点要说清楚的：
 
 - 同一个码会出现在不同状态段（官方表里 `Throttling.AllocationQuota` 在 400 和 429 下各出现一次），
-  所以按段位分类才不会分错；具体是哪个码，看 `providerCode`。
+  所以按段位分类才不会分错；具体是哪个码看 `providerCode`，但 401 那一档它注定是空的，只能按
+  `http=401` 判断（密钥错/失效）。
 - 官方建议的重试是「4xx（限流除外）不重试、429 按 `Retry-After` 或 1s/2s/4s、504 最多 2 次、
   其他 5xx 最多 3 次」，但 SDK 1.1.2 实际写死的是最多 10 次、间隔最长 180 秒。所以
   `PROVIDER_UNAVAILABLE` 这一类的 `ms=` 出现分钟级是正常的，不是卡死。
