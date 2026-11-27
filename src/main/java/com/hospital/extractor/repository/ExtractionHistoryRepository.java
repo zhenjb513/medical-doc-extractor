@@ -23,11 +23,6 @@ public interface ExtractionHistoryRepository extends JpaRepository<ExtractionHis
     ExtractionHistory findFirstByDocumentIdAndSuccessTrueOrderByCreatedAtDesc(Long documentId);
 
     /**
-     * 统计文档的抽取次数
-     */
-    long countByDocumentId(Long documentId);
-
-    /**
      * 删除文档时清掉它的全部抽取历史。
      * 表之间没有 JPA 关系，只有 sql/01-create-tables.sql 里的外键会级联；
      * 表若是 Hibernate ddl-auto 建出来的，不显式删就留下孤儿行。

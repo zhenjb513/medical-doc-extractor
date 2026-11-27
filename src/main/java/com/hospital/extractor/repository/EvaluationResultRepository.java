@@ -3,13 +3,15 @@ package com.hospital.extractor.repository;
 import com.hospital.extractor.entity.EvaluationResult;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 /**
  * 评估结果数据访问接口
+ * <p>
+ * 汇总平均一律在 Java 侧算（{@code EvaluationService.summarize}），不要在这里加 {@code AVG()} 聚合查询：
+ * 那套算法要跳过「这项没评」的 NULL 并记录每项由几份文档贡献，SQL 聚合给不出 {@code metricSampleCount}。
  */
 @Repository
 public interface EvaluationResultRepository extends JpaRepository<EvaluationResult, Long> {
@@ -39,26 +41,4 @@ public interface EvaluationResultRepository extends JpaRepository<EvaluationResu
      * 删除文档时清掉它的评估结果，理由同 ExtractionHistoryRepository.deleteByDocumentId
      */
     void deleteByDocumentId(Long documentId);
-
-    /**
-     * 查询所有批次ID（去重，按时间倒序）
-     */
-    @Query("SELECT DISTINCT e.evalBatchId FROM EvaluationResult e ORDER BY e.createdAt DESC")
-    List<String> findDistinctBatchIds();
-
-    /**
-     * 按批次统计平均指标
-     */
-    @Query("SELECT AVG(e.fieldRecall), AVG(e.fieldPrecision), AVG(e.f1Score), " +
-           "AVG(e.numericAccuracy), AVG(e.abnormalAccuracy), COUNT(e) " +
-           "FROM EvaluationResult e WHERE e.evalBatchId = :batchId")
-    List<Object[]> calculateBatchAverages(@Param("batchId") String batchId);
-
-    /**
-     * 按文档类型统计平均指标
-     */
-    @Query("SELECT e.docCategory, AVG(e.f1Score), COUNT(e) " +
-           "FROM EvaluationResult e WHERE e.evalBatchId = :batchId " +
-           "GROUP BY e.docCategory")
-    List<Object[]> calculateCategoryAverages(@Param("batchId") String batchId);
 }
