@@ -1,7 +1,8 @@
 ﻿# 医疗文档智能结构化抽取系统 - API接口文档
 
 > 基础路径：`http://localhost:8081`
-> Swagger UI：`http://localhost:8081/swagger-ui.html`
+> Swagger UI：`http://localhost:8081/swagger-ui.html` ｜ OpenAPI JSON：`http://localhost:8081/api-docs`
+> 注意：springdoc 的默认路径 `/v3/api-docs` 在本项目**返回 404** —— `application.yml` 把 `springdoc.api-docs.path` 改成了 `/api-docs`，UI 的入口 `/swagger-ui.html` 会 302 跳到 `/swagger-ui/index.html`。
 > 所有接口统一返回格式：`ApiResponse<T>`
 
 ---
