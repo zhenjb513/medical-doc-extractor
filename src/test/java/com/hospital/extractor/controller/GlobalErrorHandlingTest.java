@@ -1,6 +1,7 @@
 package com.hospital.extractor.controller;
 
 import com.hospital.extractor.config.GlobalExceptionHandler;
+import com.hospital.extractor.dto.ExtractionFailureCode;
 import com.hospital.extractor.entity.Document;
 import com.hospital.extractor.repository.EvaluationResultRepository;
 import com.hospital.extractor.service.DocumentService;
@@ -137,6 +138,46 @@ class GlobalErrorHandlingTest {
                 .andExpect(jsonPath("$.data.results[0].errorMessage", containsString("IllegalStateException")))
                 .andExpect(jsonPath("$.data.results[0].errorMessage", not(containsString("上腹痛"))))
                 .andExpect(jsonPath("$.data.results[1].success").value(true));
+    }
+
+    @Test
+    @DisplayName("抽取失败的 HTTP 状态跟着分类走：文档没字 422，模型侧不可达 503")
+    void extractFailureStatusFollowsCode() throws Exception {
+        Document doc = new Document();
+        doc.setId(7L);
+        doc.setExtractStatus("FAILED");
+        Mockito.when(documentService.getById(7L)).thenReturn(Optional.of(doc));
+
+        Mockito.when(extractionService.extract(7L)).thenReturn(
+                ExtractionService.ExtractionResult.failed(ExtractionFailureCode.NO_TEXT,
+                        "NO_TEXT: 文档没有可用文字 | doc=7 stage=load ms=3"));
+        mvc.perform(post("/api/extraction/7/extract"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value(422));
+
+        Mockito.when(extractionService.extract(7L)).thenReturn(
+                ExtractionService.ExtractionResult.failed(ExtractionFailureCode.PROVIDER_UNAVAILABLE,
+                        "PROVIDER_UNAVAILABLE: 模型侧不可达 | doc=7 stage=model ms=180041 attempts=1 ex=SocketTimeoutException"));
+        mvc.perform(post("/api/extraction/7/extract"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.code").value(503));
+    }
+
+    @Test
+    @DisplayName("批量抽取按分类返回：整批 200，但每条带 failureCode 供前端分组")
+    void batchItemCarriesFailureCode() throws Exception {
+        Mockito.when(extractionService.extract(3L)).thenReturn(
+                ExtractionService.ExtractionResult.failed(ExtractionFailureCode.PROVIDER_REJECTED,
+                        "PROVIDER_REJECTED: 模型侧拒绝请求 | doc=3 stage=model ms=900 attempts=1 http=400 providerCode=DataInspectionFailed",
+                        900L, 0));
+
+        mvc.perform(post("/api/extraction/batch")
+                        .contentType("application/json")
+                        .content("{\"documentIds\":[3]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.results[0].success").value(false))
+                .andExpect(jsonPath("$.data.results[0].failureCode").value("PROVIDER_REJECTED"))
+                .andExpect(jsonPath("$.data.results[0].errorMessage", not(containsString("上腹痛"))));
     }
 
     @Test

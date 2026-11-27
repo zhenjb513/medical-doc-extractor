@@ -541,13 +541,83 @@ curl "http://localhost:8081/api/document/list?page=0&size=10&extractStatus=COMPL
 | 200 | 200 | 成功 |
 | 400 | 400 | 请求有问题：参数为空、文件类型不支持、文档还没抽取完成…… |
 | 404 | 404 | 资源不存在（文档未找到） |
-| 409 | 409 | 文档正在处理中，不能重复触发 |
+| 409 | 409 | 文档正在处理中，不能重复触发；或文档状态/类型本身不可用 |
 | 413 | 413 | 上传文件超过大小限制 |
+| 422 | 422 | 文档或请求本身的问题：解析不出文字、模型明确拒绝这段内容 |
+| 502 | 502 | 上游（模型服务）响应不可用：响应读不出结构、模型回话但解析不出 JSON |
+| 503 | 503 | 模型服务不可达或返回 5xx |
 | 500 | 500 | 服务器内部错误（`message` 只给一句通用提示，堆栈在服务端日志） |
 
 - 400 里凡是「服务层自己写的校验文案」会原样回显（如 `不支持的文件类型: x.exe`）；
   未预期异常的原文不外泄，避免把服务器路径、SQL、病历内容带到响应里。
 - 之前所有失败都是 HTTP 200 + 响应体 `code`，网关和 `curl -f` 看不出失败；现在两者一致。
+
+### 8.1 抽取失败分类
+
+抽取失败时，`POST /api/extraction/{id}/extract` 的 `message`、以及 `document.error_message` /
+`extraction_history.error_message` 存的是同一句「类别码 + 上下文」，形如：
+
+```
+PROVIDER_REJECTED: 模型服务拒绝请求 | doc=7 stage=model ms=1 attempts=1 http=400 providerCode=DataInspectionFailed src=PDF ocr=false quality=GOOD pages=2 textChars=22 type=DISCHARGE_SUMMARY ex=NonTransientAiException
+```
+
+（这条是守门测试里真实落库的那一行，数值来自桩数据；`|` 前面是给人看的类别，后面全是可统计的字段。）
+
+类别码一共 8 个（定义在 `dto/ExtractionFailureCode.java`，每个自带建议的 HTTP 状态和排查动作）：
+
+| 类别 | 含义 | HTTP |
+|---|---|---|
+| `NO_TEXT` | 解析完一个能用字都没有（扫描版 PDF + OCR 没出字最常见） | 422 |
+| `BAD_DOCUMENT_STATE` | 文档不存在，或库里 `doc_category` 不是合法枚举 | 409 |
+| `PROVIDER_REJECTED` | 厂商明确拒绝这一次请求（401/400/429） | 422 |
+| `PROVIDER_UNAVAILABLE` | 连不上、读超时、5xx | 503 |
+| `PROVIDER_BAD_RESPONSE` | HTTP 200 但响应体读不出结构 | 502 |
+| `MODEL_OUTPUT_UNUSABLE` | 模型回话了，但重试完仍解析不出 JSON | 502 |
+| `STORAGE_FAILED` | 结果落库失败 | 500 |
+| `UNEXPECTED` | 兜底，说明分类没覆盖到 | 500 |
+
+这么分类是按真实测出来的异常形状定的（用本机假服务器驱动厂商 SDK，见 `docs/04` 的说明）：
+HTTP 4xx 抛 `NonTransientAiException`、5xx 抛 `TransientAiException`（SDK 自己会按 2s/10s/50s/180s
+退避重试到 10 次）、读超时是 `SocketTimeoutException`、200 但没有 `choices` 时 `content()` 直接是 null。
+
+**厂商返回的错误正文一律不入库**。实测到的是 SDK 会把整个响应体原样搬进异常消息（4xx 那类是
+`"400 - {…整个 body…}"`），而 401 那类更把 body 整个丢掉、只剩 `"401 - "`——也就是说响应体既不可控
+也不可靠。阿里官方样例里 `DataInspectionFailed` 的 `message` 是固定文案加一个文档链接，**没有**回显
+被拦内容；「厂商可能把业务数据写进 message」是按最坏情况做的假设（官方排障章节自己也要求
+「对日志、请求与响应中的业务数据脱敏」）。要查具体原因看服务端日志的完整堆栈；`ex` 字段给的是
+最里层异常类名，`providerCode` 只取厂商错误码那一个字段（限字母、数字、`.` `_` `-`，最长 48 字符）。
+
+#### 和官方错误码表的对应关系
+
+[阿里云百炼错误码文档](https://help.aliyun.com/zh/model-studio/error-code)按 HTTP 状态码分组列了一两百个
+错误码。因为 SDK 只按状态码段位决定抛哪个异常，本项目是**按段位分类、把具体码留在 `providerCode` 里**，
+而不是拿码字符串去分类：
+
+| 官方分组 | 代表错误码 | SDK 抛的异常 | 本项目的类别 |
+|---|---|---|---|
+| 400 | `InvalidParameter`、`DataInspectionFailed`、`Arrearage`、`BadRequest.TooLarge` | `NonTransientAiException` | `PROVIDER_REJECTED` |
+| 401 | `InvalidApiKey`、`UNAUTHORIZED` | 同上，但**响应体被 SDK 丢掉**，`providerCode` 会是空 | `PROVIDER_REJECTED` |
+| 403 | `AccessDenied`、`Model.AccessDenied`、`AccountOverdue` | `NonTransientAiException` | `PROVIDER_REJECTED` |
+| 404 | `ModelNotFound`、`WorkSpaceNotFound` | `NonTransientAiException` | `PROVIDER_REJECTED` |
+| 405 / 409 / 413 / 415 / 430 | `Conflict`、`RequestEntityTooLarge`、`Audio.DecoderError` | `NonTransientAiException` | `PROVIDER_REJECTED` |
+| 429 | `Throttling`、`Throttling.RateQuota`、`QUOTA_EXCEEDED` | `NonTransientAiException`（SDK 不会替 4xx 退避） | `PROVIDER_REJECTED` |
+| 500 / 502 / 503 / 504 | `InternalError`、`SystemError`、`ServiceUnavailable`、`ModelUnavailable`、`GatewayTimeout.InputDownload` | `TransientAiException`，SDK 重试到 10 次 | `PROVIDER_UNAVAILABLE` |
+| 没有 HTTP 响应 | 官方单列一类「SDK、连接与其他错误」：`APIConnectionError`、`NetworkError`、客户端超时 | `ResourceAccessException` / `IOException` | `PROVIDER_UNAVAILABLE` |
+
+三点要说清楚的：
+
+- 同一个码会出现在不同状态段（官方表里 `Throttling.AllocationQuota` 在 400 和 429 下各出现一次），
+  所以按段位分类才不会分错；具体是哪个码，看 `providerCode`。
+- 官方建议的重试是「4xx（限流除外）不重试、429 按 `Retry-After` 或 1s/2s/4s、504 最多 2 次、
+  其他 5xx 最多 3 次」，但 SDK 1.1.2 实际写死的是最多 10 次、间隔最长 180 秒。所以
+  `PROVIDER_UNAVAILABLE` 这一类的 `ms=` 出现分钟级是正常的，不是卡死。
+- **有一类分不开**：官方 200 分组下有 `BailianGateway.Workspace.NotAuthorised` 这种「HTTP 200 但语义是
+  拒绝」的错误。SDK 不抛异常、`content()` 返回 null，本项目只能记成 `MODEL_OUTPUT_UNUSABLE`
+  （靠 `outputNull=true` 能看出不是模型在胡答）。要区分它得改成读 `ChatResponse` 的元数据，暂未做；
+  这段时间看服务端日志，或按官方说法去「模型监控」页用 Request ID 查。
+
+另外 `request_id` 目前**没有**入库：异常路径上它藏在被丢弃的 body 文本里，而成功/空响应路径上
+`ChatClient.content()` 已经把它剥掉了。排查时从服务端日志取。
 
 ---
 

@@ -1,6 +1,7 @@
 package com.hospital.extractor.controller;
 
 import com.hospital.extractor.dto.ApiResponse;
+import com.hospital.extractor.dto.ExtractionFailureCode;
 import com.hospital.extractor.entity.Document;
 import com.hospital.extractor.entity.ExtractionHistory;
 import com.hospital.extractor.repository.ExtractionHistoryRepository;
@@ -64,7 +65,10 @@ public class ExtractionController {
             response.put("result", result.getResult());
             return ApiResponse.success("抽取成功", response);
         } else {
-            return ApiResponse.error("抽取失败: " + result.getErrorMessage());
+            // errorMessage 现在是「类别码 + 上下文」，里面没有厂商原文也没有路径，所以可以直接回；
+            // HTTP 状态跟着类别走，不再一律 500：文档没字是 422，模型侧不可达是 503。
+            ExtractionFailureCode code = result.getFailureCode();
+            return ApiResponse.error(code.getHttpStatus(), result.getErrorMessage());
         }
     }
 
@@ -162,6 +166,10 @@ public class ExtractionController {
                 item.put("durationMs", result.getDurationMs());
                 item.put("retryCount", result.getRetryCount());
                 item.put("errorMessage", result.getErrorMessage());
+                if (result.getFailureCode() != null) {
+                    // 批量接口整体还是 200（部分失败是正常结果），但每条带上类别码，前端能按类分组
+                    item.put("failureCode", result.getFailureCode().name());
+                }
                 results.add(item);
 
                 if (result.isSuccess()) {
@@ -176,6 +184,7 @@ public class ExtractionController {
                 item.put("documentId", documentId);
                 item.put("success", false);
                 item.put("errorMessage", "抽取异常，详细原因见服务端日志（" + e.getClass().getSimpleName() + "）");
+                item.put("failureCode", ExtractionFailureCode.UNEXPECTED.name());
                 results.add(item);
                 failedCount++;
             }
