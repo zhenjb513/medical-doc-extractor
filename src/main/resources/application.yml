@@ -84,8 +84,6 @@ app:
     max-retry: 2
     # 批量抽取一次提交的份数上限：抽取在请求线程里同步串行，份数就是单请求占用时长，前端按同值切片分批发
     batch-max-size: 20
-    # 置信度阈值（低于此值的字段标红提醒人工复核）
-    confidence-threshold: 0.8
 
 # 日志配置
 logging:

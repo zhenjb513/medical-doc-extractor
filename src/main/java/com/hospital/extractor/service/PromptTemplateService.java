@@ -348,6 +348,10 @@ public class PromptTemplateService {
         };
     }
 
+    /**
+     * 逐字段置信度评估的 Prompt。当前没有调用方——实际入库的置信度是
+     * {@code ExtractionService.calculateConfidence} 按非空字段占比算出的一个整体值。
+     */
     public String getConfidenceEvaluationPrompt(String extractionResult, String documentText) {
         return String.format(CONFIDENCE_EVALUATION_TEMPLATE, extractionResult, documentText);
     }
