@@ -40,12 +40,6 @@ public class DocumentParserService {
     private double textCoverageThreshold;
 
     /**
-     * 单页OCR超时时间（秒）
-     */
-    @Value("${app.ocr.page-timeout-seconds:120}")
-    private int pageTimeoutSeconds;
-
-    /**
      * 解析文档，返回提取的文本内容
      *
      * @param file 文档文件
@@ -116,7 +110,8 @@ public class DocumentParserService {
                 result.setTextCoverage(textCoverage);
             } else {
                 // 文字覆盖率低，判定为扫描件，逐页OCR
-                log.info("文字覆盖率低，判定为扫描件，开始逐页OCR");
+                int renderDpi = ocrService.getDpi();
+                log.info("文字覆盖率低，判定为扫描件，开始逐页OCR，渲染分辨率 {} DPI", renderDpi);
                 result.setOcrUsed(true);
                 result.setTextCoverage(textCoverage);
 
@@ -126,8 +121,8 @@ public class DocumentParserService {
                 for (int i = 0; i < pageCount; i++) {
                     log.info("开始OCR识别第{}/{}页", i + 1, pageCount);
 
-                    // 将PDF页渲染为图片
-                    BufferedImage image = renderer.renderImageWithDPI(i, 300);
+                    // 渲染分辨率与 tesseract 的 --dpi 是同一个配置值，两者不一致等于告诉引擎一个假的分辨率
+                    BufferedImage image = renderer.renderImageWithDPI(i, renderDpi);
                     Path tempImagePath = null;
 
                     try {

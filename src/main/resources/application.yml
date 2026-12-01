@@ -76,6 +76,7 @@ app:
     # 否则 Tesseract 仍会以退出码 0 结束并把中文识别成乱码，OcrService.missingLanguages 负责把这条报出来
     tessdata-dir: ${TESSDATA_DIR:}
     language: chi_sim+eng
+    # OCR 分辨率：既决定扫描件 PDF 页的渲染 DPI，也作为 --dpi 告诉 tesseract，两处共用（OcrService.getDpi）
     dpi: 300
     page-timeout-seconds: 120
   # 抽取配置

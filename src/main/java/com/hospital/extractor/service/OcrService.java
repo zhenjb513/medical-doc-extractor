@@ -39,6 +39,14 @@ public class OcrService {
     @Value("${app.ocr.page-timeout-seconds:120}")
     private int pageTimeoutSeconds;
 
+    /**
+     * 生效的 OCR 分辨率（app.ocr.dpi）。PDF 页的渲染分辨率必须与它取同一个值，
+     * 所以 {@code DocumentParserService} 从这里读，不再自己 @Value 一遍这个键。
+     */
+    public int getDpi() {
+        return dpi;
+    }
+
     private String tesseractCommand() {
         return (tesseractPath == null || tesseractPath.isBlank()) ? "tesseract" : tesseractPath;
     }
