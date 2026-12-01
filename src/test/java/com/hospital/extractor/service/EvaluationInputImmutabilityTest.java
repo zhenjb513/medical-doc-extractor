@@ -13,10 +13,10 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /**
  * 评估不许改写喂进去的两份 JSON。
  *
- * findLabItems 是拿「results 里每个项目」直接 put("itemName", 缩写键名) 的，而这两个入参都不是临时对象：
+ * 历史上 findLabItems 会往「results 里每个项目」直接 put("itemName", 缩写键名)，而这两个入参都不是临时对象：
  * 一份是 Document.extractResult（@JdbcTypeCode(SqlTypes.JSON)，实体加载后就是那个活的 LinkedHashMap），
  * 另一份是 GroundTruthLoader 缓存里的同一个实例（loadByFileName 命中缓存就直接 return）。
- * 所以评一次就把源数据改了，缓存那份改完之后每次评估拿到的都是带 itemName 的。
+ * 现在它只做只读索引、不写任何键；这三条留着当哨兵：谁再往源数据里塞字段，键集合一变就红。
  */
 class EvaluationInputImmutabilityTest {
 

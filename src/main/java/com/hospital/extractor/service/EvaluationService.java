@@ -723,8 +723,8 @@ public class EvaluationService {
     @SuppressWarnings("unchecked")
     private Double calculateNumericAccuracy(Map<String, Object> extracted, Map<String, Object> groundTruth) {
         // 查找检验项目列表
-        List<Map<String, Object>> extItems = findLabItems(extracted);
-        List<Map<String, Object>> gtItems = findLabItems(groundTruth);
+        Map<String, Map<String, Object>> extItems = findLabItems(extracted);
+        Map<String, Map<String, Object>> gtItems = findLabItems(groundTruth);
 
         if (gtItems.isEmpty()) {
             // 标准答案里没有检验项目 = 这项没评，不是满分。
@@ -732,28 +732,16 @@ public class EvaluationService {
             return null;
         }
 
-        // 构建项目名到项目的映射（规范化key）
-        Map<String, Map<String, Object>> extItemMap = new HashMap<>();
-        for (Map<String, Object> item : extItems) {
-            String name = (String) item.get("itemName");
-            if (name != null) {
-                extItemMap.put(normalizeKey(name), item);
-            }
-        }
-
         int matched = 0;
-        for (Map<String, Object> gtItem : gtItems) {
-            String itemName = String.valueOf(gtItem.get("itemName"));
-            String gtValue = String.valueOf(gtItem.get("value"));
-
-            if (itemName == null || gtValue == null) continue;
-
-            Map<String, Object> extItem = extItemMap.get(normalizeKey(itemName));
-            if (extItem != null) {
-                String extValue = String.valueOf(extItem.get("value"));
-                if (extValue != null && extractNumber(extValue).equals(extractNumber(gtValue))) {
-                    matched++;
-                }
+        for (Map.Entry<String, Map<String, Object>> entry : gtItems.entrySet()) {
+            Map<String, Object> extItem = extItems.get(entry.getKey());
+            if (extItem == null) {
+                continue;
+            }
+            String gtValue = String.valueOf(entry.getValue().get("value"));
+            String extValue = String.valueOf(extItem.get("value"));
+            if (extractNumber(extValue).equals(extractNumber(gtValue))) {
+                matched++;
             }
         }
 
@@ -765,53 +753,23 @@ public class EvaluationService {
      */
     @SuppressWarnings("unchecked")
     private Double calculateAbnormalAccuracy(Map<String, Object> extracted, Map<String, Object> groundTruth) {
-        List<Map<String, Object>> extItems = findLabItems(extracted);
-        List<Map<String, Object>> gtItems = findLabItems(groundTruth);
+        Map<String, Map<String, Object>> extItems = findLabItems(extracted);
+        Map<String, Map<String, Object>> gtItems = findLabItems(groundTruth);
 
         if (gtItems.isEmpty()) {
             return null;
         }
 
-        // 构建项目名到项目的映射（规范化key）
-        Map<String, Map<String, Object>> extItemMap = new HashMap<>();
-        for (Map<String, Object> item : extItems) {
-            String name = (String) item.get("itemName");
-            if (name != null) {
-                extItemMap.put(normalizeKey(name), item);
-            }
-        }
-
         int matched = 0;
         int total = 0;
-
-        for (Map<String, Object> gtItem : gtItems) {
-            String itemName = (String) gtItem.get("itemName");
-            if (itemName == null) continue;
-
-            // ground truth中的异常标志：abnormal布尔值 或 direction字符串
-            Object gtAbnormalObj = gtItem.get("abnormal");
-            boolean gtAbnormal = false;
-            if (gtAbnormalObj instanceof Boolean) {
-                gtAbnormal = (Boolean) gtAbnormalObj;
-            } else {
-                String direction = (String) gtItem.get("direction");
-                gtAbnormal = direction != null && (direction.contains("↑") || direction.contains("↓"));
+        for (Map.Entry<String, Map<String, Object>> entry : gtItems.entrySet()) {
+            Map<String, Object> extItem = extItems.get(entry.getKey());
+            if (extItem == null) {
+                continue;
             }
-
-            Map<String, Object> extItem = extItemMap.get(normalizeKey(itemName));
-            if (extItem != null) {
-                total++;
-                Object extAbnormalObj = extItem.get("abnormal");
-                boolean extAbnormal = false;
-                if (extAbnormalObj instanceof Boolean) {
-                    extAbnormal = (Boolean) extAbnormalObj;
-                } else {
-                    String direction = (String) extItem.get("direction");
-                    extAbnormal = direction != null && (direction.contains("↑") || direction.contains("↓"));
-                }
-                if (gtAbnormal == extAbnormal) {
-                    matched++;
-                }
+            total++;
+            if (isAbnormal(entry.getValue()) == isAbnormal(extItem)) {
+                matched++;
             }
         }
 
@@ -910,36 +868,64 @@ public class EvaluationService {
         return map;
     }
 
+    /**
+     * 取检验项目，按「规范化项目名 -> 项目」建好索引。
+     * <p>
+     * 原来返回 List 并给每个元素塞一个临时键 {@code itemName}，两个调用点再各自把这个列表还原成同样的
+     * 索引，同一件事做两遍；那个临时键也就没用了，所以改成直接索引，不再拷副本。标准答案侧和抽取侧现在
+     * 走同一套口径（同一个规范化名只留一条）。14 份标准答案共 102 个项目，规范化后仍是 102 个键、零撞车，
+     * 所以分母 {@code gtItems.size()} 在本仓库数据上和改动前相等。
+     * <p>
+     * 返回的是源数据里的项目对象本身（{@code Document.extractResult} 或标准答案缓存），调用方只能读不能改；
+     * 真改了会污染缓存，{@code EvaluationInputImmutabilityTest} 就是守这个的。
+     * <p>
+     * 旧数组兼容分支里没有项目名的元素会被跳过：它原来也匹配不上，但会计进分母。仓库里没有任何一份标准
+     * 答案用数组结构，这条路在本项目数据上走不到。
+     */
     @SuppressWarnings("unchecked")
-    private List<Map<String, Object>> findLabItems(Map<String, Object> data) {
-        // 从results字段获取检验项目（平铺结构：key是项目缩写，value是结果对象）
+    private Map<String, Map<String, Object>> findLabItems(Map<String, Object> data) {
+        Map<String, Map<String, Object>> items = new LinkedHashMap<>();
+
+        // 平铺结构：results 的 key 就是项目缩写，value 是结果对象
         Object resultsObj = data.get("results");
         if (resultsObj instanceof Map) {
-            Map<String, Object> resultsMap = (Map<String, Object>) resultsObj;
-            List<Map<String, Object>> items = new ArrayList<>();
-            for (Map.Entry<String, Object> entry : resultsMap.entrySet()) {
+            for (Map.Entry<String, Object> entry : ((Map<String, Object>) resultsObj).entrySet()) {
                 if (entry.getValue() instanceof Map) {
-                    Map<String, Object> item = (Map<String, Object>) entry.getValue();
-                    // 项目名是本方法临时造的，必须写在副本上：传进来的 map 要么是 Document.extractResult
-                    // 那个活的 LinkedHashMap（托管状态下改它就是改待写回的数据），要么是 GroundTruthLoader
-                    // 缓存里的同一个实例，直接 put 等于把内部键种进源数据
-                    Map<String, Object> copy = new LinkedHashMap<>(item);
-                    copy.put("itemName", entry.getKey());
-                    items.add(copy);
+                    items.put(normalizeKey(entry.getKey()), (Map<String, Object>) entry.getValue());
                 }
             }
             return items;
         }
 
-        // 兼容旧结构：如果是数组形式
+        // 兼容旧结构：数组形式，项目名取元素自己的 itemName
         String[] possibleKeys = {"labItems", "testItems", "items", "labResults"};
         for (String key : possibleKeys) {
             Object value = data.get(key);
             if (value instanceof List) {
-                return (List<Map<String, Object>>) value;
+                for (Object element : (List<Object>) value) {
+                    if (!(element instanceof Map)) {
+                        continue;
+                    }
+                    Map<String, Object> item = (Map<String, Object>) element;
+                    Object name = item.get("itemName");
+                    if (name != null) {
+                        items.put(normalizeKey(String.valueOf(name)), item);
+                    }
+                }
+                return items;
             }
         }
-        return Collections.emptyList();
+        return Collections.emptyMap();
+    }
+
+    /** 异常标志的两种写法：abnormal 布尔，或 direction 里的上下箭头 */
+    private boolean isAbnormal(Map<String, Object> item) {
+        Object abnormalObj = item.get("abnormal");
+        if (abnormalObj instanceof Boolean) {
+            return (Boolean) abnormalObj;
+        }
+        String direction = (String) item.get("direction");
+        return direction != null && (direction.contains("\u2191") || direction.contains("\u2193"));
     }
 
     /**
