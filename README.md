@@ -254,18 +254,14 @@ medical-doc-extractor/
 │   ├── 门诊病历-妇科-陈晓燕.json
 │   ├── 手术记录-腹腔镜胆囊切除术-王五.json
 │   └── 手术记录-骨科-张伟.json
-├── test_docs/                      # 多格式测试文档（PDF/Word/PNG，11份）
+├── test_docs/                      # 多格式测试文档（7份：4 PDF / 1 .doc / 2 PNG，覆盖4种文档类型）
 │   ├── 出院小结-心内科-张三.pdf
-│   ├── 出院小结-呼吸科-刘梅.pdf
-│   ├── 出院小结-消化科-王建国.doc
-│   ├── 出院小结-神经内科-赵强.doc
+│   ├── 出院小结-心内科-张三.doc    # 扩展名 .doc，内容其实是 HTML（解析器按内容嗅探）
 │   ├── 检验报告-血常规-张三.pdf
-│   ├── 检验报告-内分泌-李红.pdf
-│   ├── 检验报告-肾内科-孙丽.png
-│   ├── 门诊病历-赵六.pdf
-│   ├── 门诊病历-妇科-陈晓燕.pdf
+│   ├── 检验报告-血常规-张三.png
 │   ├── 手术记录-腹腔镜胆囊切除术-王五.pdf
-│   └── 手术记录-骨科-张伟.png
+│   ├── 手术记录-腹腔镜胆囊切除术-王五.png
+│   └── 门诊病历-赵六.pdf
 ├── sql/
 │   └── 01-create-tables.sql        # 建表脚本
 ├── src/main/java/com/hospital/extractor/
@@ -381,6 +377,33 @@ mvn spring-boot:run
 | **前端页面（推荐）** | http://localhost:8081 |
 | Swagger UI（接口调试） | http://localhost:8081/swagger-ui.html |
 | OpenAPI JSON | http://localhost:8081/api-docs |
+
+### 5. 跑测试
+
+```bash
+mvn test
+```
+
+测试**不需要数据库、不需要 API Key、不产生任何调用费用**：`src/test` 下 10 个文件（其中 `EvalFixtures` 是共享的样本构造器，本身不含用例）
+没有一个用 `@SpringBootTest`，全靠 Mockito 和手工构造对象，所以把 `DB_PASSWORD`、`DASHSCOPE_API_KEY` 留空也能跑完
+（实测：`mvn -o -B test` → `Tests run: 94, Failures: 0, Errors: 0, Skipped: 0`，BUILD SUCCESS，6 秒）。
+
+用例钉的是**评估口径**，不是「能跑通」：
+
+| 测试类 | 钉住什么 |
+|---|---|
+| `EvaluationMetricsTest`（4 个 `@Nested`，13 条） | 「没得评」不等于 0 分、精确率的分母怎么算、写错必须看得见、批量汇总跳过 NULL 并记录每项由几份文档贡献 |
+| `TextMatchRulesTest`（30 条参数化） | 文本匹配规则：换说法算对、时间错算错、半截诊断不算认出、剂量全省不扣分 |
+| `ExtractionFailureClassificationTest`（17 条） | 厂商报错 → `failureCode` 与 HTTP 状态的映射；错误正文、原始堆栈、服务器路径一律进不了库 |
+| `GlobalErrorHandlingTest`（11 条） | 异常兜底的对外形状：状态码真的同步（400/404/413），原始异常文本不外泄，批量里一份抛异常整批照常返回 |
+| `DocumentUploadSafetyTest`（8 条） | 文件名穿越、Windows 非法字符、超长截断；不支持的扩展名在写盘之前就拒绝 |
+| `DocumentDeleteCleanupTest`（5 条） | 先清子记录再删主记录，库里的引用清掉之后才动磁盘原件 |
+| `EvaluationSummaryBatchTest`（5 条） | 汇总默认只算最新批次，`batch=all` 才混算历代并标出来；空库不报任何平均 |
+| `EvaluationBatchIdTest`（2 条）/ `EvaluationInputImmutabilityTest`（3 条） | 整轮批量共用一个批次 ID；评估不会往入参里塞字段 |
+
+改 `EvaluationService` 的算法只要动了这些口径，`mvn test` 就会红——这是本项目对「数字能不能信」的防线。
+
+> 仓库暂时只提供 `pom.xml`，没有 Maven Wrapper（`mvnw`）和 CI 配置，需要先自行安装 Maven 3.9+。
 
 ---
 
