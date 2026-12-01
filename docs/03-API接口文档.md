@@ -653,7 +653,7 @@ HTTP 4xx 抛 `NonTransientAiException`、5xx 抛 `TransientAiException`（SDK �
    GET /api/document/list?size=100
 
 3. 触发批量抽取
-   POST /api/extraction/batch
+   POST /api/extraction/batch        Body: {"documentIds": [1, 2, 3]}
 
 4. 运行批量评估
    POST /api/evaluation/batch
@@ -661,6 +661,8 @@ HTTP 4xx 抛 `NonTransientAiException`、5xx 抛 `TransientAiException`（SDK �
 5. 查看分组汇总报告
    GET /api/evaluation/summary
 ```
+
+> 批量抽取是**同步串行**的：服务端在同一个请求线程里一份接一份调用模型，没有任务表也不能取消，N 份的耗时约等于 N 次调用相加（厂商 5xx 时 SDK 自己会退避重试到 10 次，单份就能耗到分钟级）。因此一次最多 `app.extraction.batch-max-size` 份（默认 **20**），超出直接回 `400` 且一份都不抽，响应 `message` 里会写明上限；需要更多就自己切片分批发。前端页面的「批量触发抽取」已经按 20 切片逐个发。
 
 ---
 

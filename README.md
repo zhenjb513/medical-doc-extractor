@@ -438,7 +438,7 @@ mvn test
 | GET | `/{documentId}/result` | 获取抽取结果（含置信度） |
 | GET | `/{documentId}/status` | 获取抽取状态 |
 | GET | `/{documentId}/history` | 获取该文档的抽取历史 |
-| POST | `/batch` | 批量抽取，请求体 `{"documentIds": [1, 2, 3]}` |
+| POST | `/batch` | 批量抽取，请求体 `{"documentIds": [1, 2, 3]}`（请求线程内**同步串行**，一次最多 `app.extraction.batch-max-size` 份，默认 20，超出回 400） |
 
 ### 准确率评估 `/api/evaluation`
 

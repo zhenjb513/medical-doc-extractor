@@ -54,6 +54,8 @@ class GlobalErrorHandlingTest {
         ExtractionController extractionController = new ExtractionController();
         ReflectionTestUtils.setField(extractionController, "extractionService", extractionService);
         ReflectionTestUtils.setField(extractionController, "documentService", documentService);
+        // @Value 在 standalone MockMvc 里不生效，手动给成 application.yml 的默认值
+        ReflectionTestUtils.setField(extractionController, "batchMaxSize", 20);
 
         EvaluationController evaluationController = new EvaluationController();
         ReflectionTestUtils.setField(evaluationController, "evaluationService", evaluationService);
@@ -190,6 +192,34 @@ class GlobalErrorHandlingTest {
                 .andExpect(jsonPath("$.code").value(400));
 
         Mockito.verifyNoInteractions(extractionService);
+    }
+
+    @Test
+    @DisplayName("批量份数超上限直接 400，一份都不抽；正好卡在上限照常放行")
+    void oversizedBatchIsRejectedBeforeAnyExtraction() throws Exception {
+        // 上限存在的理由：抽取在请求线程里同步串行、没有总超时也不能取消，一个请求的份数就是它占住线程的时长
+        String ids21 = java.util.stream.IntStream.rangeClosed(1, 21)
+                .mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        mvc.perform(post("/api/extraction/batch")
+                        .contentType("application/json")
+                        .content("{\"documentIds\":[" + ids21 + "]}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(400))
+                .andExpect(jsonPath("$.message", containsString("一次最多 20 份")));
+
+        Mockito.verifyNoInteractions(extractionService);
+
+        // 边界：正好 20 份必须放行，否则「上限」实际变成了「少一份」
+        String ids20 = java.util.stream.IntStream.rangeClosed(1, 20)
+                .mapToObj(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        Mockito.when(extractionService.extract(any(Long.class))).thenReturn(
+                ExtractionService.ExtractionResult.success(Map.of("k", "v"), 10L, 0));
+        mvc.perform(post("/api/extraction/batch")
+                        .contentType("application/json")
+                        .content("{\"documentIds\":[" + ids20 + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalCount").value(20))
+                .andExpect(jsonPath("$.data.successCount").value(20));
     }
 
     @Test

@@ -64,12 +64,6 @@ public class ExtractionService {
     private int maxRetry;
 
     /**
-     * 抽取超时时间（秒）
-     */
-    @Value("${app.extraction.timeout:120}")
-    private int timeoutSeconds;
-
-    /**
      * 对文档进行信息抽取
      *
      * @param documentId 文档ID

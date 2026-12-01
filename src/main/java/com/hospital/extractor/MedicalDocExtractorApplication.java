@@ -2,7 +2,6 @@ package com.hospital.extractor;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
-import org.springframework.scheduling.annotation.EnableAsync;
 
 /**
  * 医疗文档智能结构化抽取系统
@@ -14,10 +13,11 @@ import org.springframework.scheduling.annotation.EnableAsync;
  * 4. 结果存储（MySQL）
  * 5. 抽取准确率评估（与Ground Truth对比）
  *
+ * 全链路同步：抽取在请求线程里逐份执行，没有异步任务表，也没有 {@code @Async}。
+ *
  * @author boz
  */
 @SpringBootApplication
-@EnableAsync
 public class MedicalDocExtractorApplication {
 
     public static void main(String[] args) {

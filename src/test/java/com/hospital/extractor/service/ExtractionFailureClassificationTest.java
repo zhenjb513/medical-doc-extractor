@@ -110,7 +110,6 @@ class ExtractionFailureClassificationTest {
         ReflectionTestUtils.setField(service, "documentRepository", documents);
         ReflectionTestUtils.setField(service, "extractionHistoryRepository", historyRepository);
         ReflectionTestUtils.setField(service, "maxRetry", 2);
-        ReflectionTestUtils.setField(service, "timeoutSeconds", 120);
     }
 
     /** 抓出真正写进 document.error_message 的那一句 */

@@ -172,7 +172,7 @@ tr:hover td { background: #FAFCFF; }
     <div class="card">
       <div class="action-bar">
         <button class="btn btn-primary" onclick="refreshDocs()">🔄 刷新列表</button>
-        <button class="btn btn-success" onclick="batchExtract()">⚡ 批量触发抽取</button>
+        <button class="btn btn-success" id="batchBtn" onclick="batchExtract()">⚡ 批量触发抽取</button>
         <button class="btn btn-primary" onclick="goToEval()">📈 查看评估报告</button>
       </div>
 
@@ -461,28 +461,47 @@ async function triggerExtract(docId) {
   }
 }
 
+// 服务端一次最多收 batchMaxSize 份（app.extraction.batch-max-size，默认 20），所以这里切片逐个发，
+// 页面文档列表本身也只取 100 条，最多 5 批。
+const BATCH_CHUNK = 20;
+
 async function batchExtract() {
   const pendingDocs = allDocs.filter(d => d.extractStatus === 'PENDING' || d.extractStatus === 'FAILED');
   if (!pendingDocs.length) {
     alert('没有待抽取的文档');
     return;
   }
-  if (!confirm(`确定要批量抽取 ${pendingDocs.length} 份文档吗？`)) return;
+  if (!confirm(`确定要批量抽取 ${pendingDocs.length} 份文档吗？每份一次模型调用，按 ${BATCH_CHUNK} 份一批依次跑。`)) return;
 
-  const ids = pendingDocs.map(d => d.id);
+  const btn = document.getElementById('batchBtn');
+  btn.disabled = true;
+  let success = 0, failed = 0, rejected = 0;
   try {
-    const res = await fetch('/api/extraction/batch', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ documentIds: ids })
-    });
-    const data = await res.json();
-    if (data.code === 200) {
-      alert(`批量抽取完成：成功 ${data.data.successCount} 个，失败 ${data.data.failedCount} 个`);
+    for (let i = 0; i < pendingDocs.length; i += BATCH_CHUNK) {
+      const ids = pendingDocs.slice(i, i + BATCH_CHUNK).map(d => d.id);
+      btn.textContent = `⚡ 抽取中 ${Math.min(i + BATCH_CHUNK, pendingDocs.length)}/${pendingDocs.length}`;
+      const res = await fetch('/api/extraction/batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ documentIds: ids })
+      });
+      const data = await res.json();
+      if (data.code === 200) {
+        success += data.data.successCount;
+        failed += data.data.failedCount;
+      } else {
+        rejected += ids.length;
+        alert(`第 ${Math.floor(i / BATCH_CHUNK) + 1} 批没执行：${data.message}`);
+      }
+      refreshDocs();
     }
-    refreshDocs();
+    alert(`批量抽取完成：成功 ${success} 个，失败 ${failed} 个`
+      + (rejected ? `，另有 ${rejected} 个未提交` : ''));
   } catch (e) {
     alert('批量抽取失败: ' + e.message);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '⚡ 批量触发抽取';
   }
 }
 

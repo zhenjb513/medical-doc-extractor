@@ -9,6 +9,7 @@ import com.hospital.extractor.service.DocumentService;
 import com.hospital.extractor.service.ExtractionService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
@@ -33,6 +34,16 @@ public class ExtractionController {
 
     @Autowired
     private ExtractionHistoryRepository extractionHistoryRepository;
+
+    /**
+     * 批量抽取的份数上限。
+     * <p>
+     * 抽取在请求线程里一份接一份同步做，既没有总超时也没有取消手段，份数直接决定这个请求要占住线程多久
+     * （厂商 5xx 时 SDK 自己会退避重试到 10 次，单份就能耗到分钟级）。所以上限是为了让单次请求的耗时
+     * 和失败面可控，调用方需要分批提交——前端 index.html 的「批量抽取」就是按同样的批大小切片逐个发的。
+     */
+    @Value("${app.extraction.batch-max-size:20}")
+    private int batchMaxSize;
 
     /**
      * 触发信息抽取
@@ -149,6 +160,10 @@ public class ExtractionController {
         List<Long> documentIds = request.get("documentIds");
         if (documentIds == null || documentIds.isEmpty()) {
             return ApiResponse.error(400, "文档ID列表不能为空");
+        }
+        if (documentIds.size() > batchMaxSize) {
+            return ApiResponse.error(400, "批量抽取一次最多 " + batchMaxSize + " 份，本次传了 " + documentIds.size()
+                    + " 份；抽取是同步串行的，请分批提交（上限可用 app.extraction.batch-max-size 调整）");
         }
 
         log.info("批量抽取, 文档数量: {}", documentIds.size());
