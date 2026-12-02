@@ -67,37 +67,4 @@ public class GroundTruthLoader {
         }
     }
 
-    /**
-     * 列出所有可用的ground truth
-     */
-    public Map<String, String> listAllGroundTruth() {
-        Map<String, String> result = new HashMap<>();
-
-        File dir = new File(groundTruthPath);
-        if (!dir.exists() || !dir.isDirectory()) {
-            log.warn("ground truth目录不存在: {}", groundTruthPath);
-            return result;
-        }
-
-        File[] files = dir.listFiles((d, name) -> name.endsWith(".json"));
-        if (files == null) {
-            return result;
-        }
-
-        for (File file : files) {
-            String baseName = file.getName().replaceFirst("\\.json$", "");
-            result.put(baseName, file.getAbsolutePath());
-        }
-
-        log.info("共找到 {} 个ground truth文件", result.size());
-        return result;
-    }
-
-    /**
-     * 清除缓存
-     */
-    public void clearCache() {
-        groundTruthCache.clear();
-        log.info("ground truth缓存已清除");
-    }
 }

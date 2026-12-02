@@ -183,55 +183,6 @@ public class JsonValidationService {
     }
 
     /**
-     * 校验JSON是否包含必需的顶层字段
-     *
-     * @param jsonNode 解析后的JSON
-     * @param requiredFields 必需字段列表
-     * @return 缺失的字段列表
-     */
-    public java.util.List<String> validateRequiredFields(JsonNode jsonNode, String... requiredFields) {
-        java.util.List<String> missingFields = new java.util.ArrayList<>();
-
-        if (jsonNode == null || !jsonNode.isObject()) {
-            for (String field : requiredFields) {
-                missingFields.add(field);
-            }
-            return missingFields;
-        }
-
-        for (String field : requiredFields) {
-            if (!jsonNode.has(field) || jsonNode.get(field).isNull()) {
-                missingFields.add(field);
-            }
-        }
-
-        return missingFields;
-    }
-
-    /**
-     * 将JsonNode转换为格式化的JSON字符串
-     */
-    public String toPrettyString(JsonNode jsonNode) {
-        try {
-            return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(jsonNode);
-        } catch (Exception e) {
-            return jsonNode != null ? jsonNode.toString() : "null";
-        }
-    }
-
-    /**
-     * 将JSON字符串转换为Map
-     */
-    public java.util.Map<String, Object> toMap(String jsonString) {
-        try {
-            return objectMapper.readValue(jsonString, new com.fasterxml.jackson.core.type.TypeReference<java.util.Map<String, Object>>() {});
-        } catch (Exception e) {
-            log.error("JSON转Map失败: {}", e.getMessage());
-            return new java.util.HashMap<>();
-        }
-    }
-
-    /**
      * 将JsonNode转换为Map
      */
     public java.util.Map<String, Object> toMap(JsonNode jsonNode) {

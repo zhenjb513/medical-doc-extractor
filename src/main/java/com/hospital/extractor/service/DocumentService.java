@@ -22,7 +22,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -192,34 +191,6 @@ public class DocumentService {
         }
 
         return true;
-    }
-
-    /**
-     * 获取所有文档
-     */
-    public List<Document> getAll() {
-        return documentRepository.findAll();
-    }
-
-    /**
-     * 按状态获取文档
-     */
-    public List<Document> getByStatus(String status) {
-        return documentRepository.findByExtractStatus(status);
-    }
-
-    /**
-     * 更新文档抽取状态
-     */
-    public Document updateStatus(Long id, ExtractionStatus status) {
-        Optional<Document> docOpt = documentRepository.findById(id);
-        if (docOpt.isEmpty()) {
-            return null;
-        }
-        Document document = docOpt.get();
-        document.setExtractStatus(status.name());
-        document.setUpdatedAt(LocalDateTime.now());
-        return documentRepository.save(document);
     }
 
     /**

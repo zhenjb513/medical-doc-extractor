@@ -334,10 +334,6 @@ public class PromptTemplateService {
             请只输出类型名称（DISCHARGE_SUMMARY / LAB_REPORT / OUTPATIENT_RECORD / SURGERY_RECORD / UNKNOWN），不要输出任何其他文字。
             """;
 
-    public String getGeneralExtractionPrompt(DocumentCategory category, String documentText) {
-        return String.format(GENERAL_EXTRACTION_TEMPLATE, category.getDescription(), documentText);
-    }
-
     public String getExtractionPrompt(DocumentCategory category, String documentText) {
         return switch (category) {
             case DISCHARGE_SUMMARY -> String.format(DISCHARGE_SUMMARY_TEMPLATE, documentText);
@@ -356,6 +352,10 @@ public class PromptTemplateService {
         return String.format(CONFIDENCE_EVALUATION_TEMPLATE, extractionResult, documentText);
     }
 
+    /**
+     * 文档类型识别的 Prompt（备而未用）。当前类型识别走关键词规则
+     * {@code DocumentCategory.detectFromText}（DocumentService、ExtractionService 各一处），不调用大模型。
+     */
     public String getDocumentTypeDetectionPrompt(String documentText) {
         return String.format(DOCUMENT_TYPE_DETECTION_TEMPLATE, documentText);
     }
