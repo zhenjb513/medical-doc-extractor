@@ -1,7 +1,11 @@
 package com.hospital.extractor.controller;
 
 import com.hospital.extractor.dto.ApiResponse;
+import com.hospital.extractor.dto.BatchExtractResponseDoc;
 import com.hospital.extractor.dto.ExtractionFailureCode;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.hospital.extractor.entity.Document;
 import com.hospital.extractor.entity.ExtractionHistory;
 import com.hospital.extractor.repository.ExtractionHistoryRepository;
@@ -155,6 +159,13 @@ public class ExtractionController {
      * POST /api/extraction/batch
      * Body: {"documentIds": [1, 2, 3]}
      */
+    // io.swagger 那个 ApiResponse 和本项目的 ApiResponse 重名，所以这两处只能写全限定名
+    @Operation(summary = "批量抽取",
+            description = "整批恒返回 200（部分失败是正常结果），逐条看 data.results[].success 与 failureCode；"
+                    + "份数超过 app.extraction.batch-max-size 上限时整批直接 400，不做部分抽取。",
+            responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    content = @Content(schema = @Schema(implementation = BatchExtractResponseDoc.class))))
     @PostMapping("/batch")
     public ApiResponse<Map<String, Object>> batchExtract(@RequestBody Map<String, List<Long>> request) {
         List<Long> documentIds = request.get("documentIds");
