@@ -162,7 +162,7 @@ flowchart TB
 | OCR | Tesseract OCR | 5.4+ |
 | JSON 处理 | Jackson | — |
 | API 文档 | springdoc-openapi (Swagger UI) | 2.9.1 |
-| 构建工具 | Maven | 3.9+ |
+| 构建工具 | Maven | 3.9+（仓库自带 `mvnw`，不装 Maven 也能跑） |
 | 运行环境 | JDK | 17+ |
 
 ---
@@ -303,7 +303,7 @@ medical-doc-extractor/
 | 软件 | 最低版本 | 备注 |
 |---|---|---|
 | JDK | 17+ | 推荐 21 |
-| Maven | 3.9+ | — |
+| Maven | 3.9+ | **可以不装**：仓库自带 Maven Wrapper，`./mvnw`（Windows 用 `mvnw.cmd`）首次运行自动下载 3.9.16 |
 | MySQL | 8.0+ | 数据库名：medical_extractor |
 | Tesseract OCR | 5.3+ | 需 `chi_sim`（简体中文）语言包；不在 PATH 时用 `TESSERACT_PATH` 指定可执行文件 |
 | 阿里云百炼 DashScope API Key | — | [控制台申请](https://bailian.console.aliyun.com/) |
@@ -346,7 +346,7 @@ spring:
 ```bash
 export DB_PASSWORD=你的MySQL密码
 export DASHSCOPE_API_KEY=sk-你的密钥
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
 
 Windows PowerShell 写法：`$env:DB_PASSWORD="你的MySQL密码"`。
@@ -367,8 +367,11 @@ cp src/main/resources/application-local.example.yml src/main/resources/applicati
 ### 4. 启动应用
 
 ```bash
-mvn spring-boot:run
+./mvnw spring-boot:run
 ```
+
+> 装过 Maven 3.9+ 的人用 `mvn` 完全等价。用 `./mvnw` 只是为了不依赖本机 Maven 版本；
+> Windows PowerShell 里写 `./mvnw.cmd spring-boot:run` 或直接 `mvnw.cmd spring-boot:run`。
 
 启动成功后：
 
@@ -381,12 +384,12 @@ mvn spring-boot:run
 ### 5. 跑测试
 
 ```bash
-mvn test
+./mvnw test
 ```
 
-测试**不需要数据库、不需要 API Key、不产生任何调用费用**：`src/test` 下 10 个文件（其中 `EvalFixtures` 是共享的样本构造器，本身不含用例）
+测试**不需要数据库、不需要 API Key、不产生任何调用费用**：`src/test` 下 11 个文件（其中 `EvalFixtures` 是共享的样本构造器，本身不含用例）
 没有一个用 `@SpringBootTest`，全靠 Mockito 和手工构造对象，所以把 `DB_PASSWORD`、`DASHSCOPE_API_KEY` 留空也能跑完
-（实测：`mvn -o -B test` → `Tests run: 94, Failures: 0, Errors: 0, Skipped: 0`，BUILD SUCCESS，6 秒）。
+（实测：`./mvnw -B -ntp test` → `Tests run: 97, Failures: 0, Errors: 0, Skipped: 0`，BUILD SUCCESS，6 秒）。
 
 用例钉的是**评估口径**，不是「能跑通」：
 
@@ -395,15 +398,21 @@ mvn test
 | `EvaluationMetricsTest`（4 个 `@Nested`，13 条） | 「没得评」不等于 0 分、精确率的分母怎么算、写错必须看得见、批量汇总跳过 NULL 并记录每项由几份文档贡献 |
 | `TextMatchRulesTest`（30 条参数化） | 文本匹配规则：换说法算对、时间错算错、半截诊断不算认出、剂量全省不扣分 |
 | `ExtractionFailureClassificationTest`（17 条） | 厂商报错 → `failureCode` 与 HTTP 状态的映射；错误正文、原始堆栈、服务器路径一律进不了库 |
-| `GlobalErrorHandlingTest`（11 条） | 异常兜底的对外形状：状态码真的同步（400/404/413），原始异常文本不外泄，批量里一份抛异常整批照常返回 |
+| `GlobalErrorHandlingTest`（12 条） | 异常兜底的对外形状：状态码真的同步（400/404/413），原始异常文本不外泄，批量里一份抛异常整批照常返回 |
 | `DocumentUploadSafetyTest`（8 条） | 文件名穿越、Windows 非法字符、超长截断；不支持的扩展名在写盘之前就拒绝 |
+| `DocumentParserDpiTest`（2 条） | 扫描件 PDF 的渲染分辨率跟着 `app.ocr.dpi` 走，不是写死的 300（和传给 tesseract 的 `--dpi` 必须同一个值） |
 | `DocumentDeleteCleanupTest`（5 条） | 先清子记录再删主记录，库里的引用清掉之后才动磁盘原件 |
 | `EvaluationSummaryBatchTest`（5 条） | 汇总默认只算最新批次，`batch=all` 才混算历代并标出来；空库不报任何平均 |
 | `EvaluationBatchIdTest`（2 条）/ `EvaluationInputImmutabilityTest`（3 条） | 整轮批量共用一个批次 ID；评估不会往入参里塞字段 |
 
-改 `EvaluationService` 的算法只要动了这些口径，`mvn test` 就会红——这是本项目对「数字能不能信」的防线。
+改 `EvaluationService` 的算法只要动了这些口径，`./mvnw test` 就会红——这是本项目对「数字能不能信」的防线。
 
-> 仓库暂时只提供 `pom.xml`，没有 Maven Wrapper（`mvnw`）和 CI 配置，需要先自行安装 Maven 3.9+。
+### 6. CI
+
+`.github/workflows/ci.yml`：push / PR 时在 `ubuntu-latest` 上跑 JDK 17 + `./mvnw -B -ntp test`，
+装的是 Temurin JDK（pom 里 `java.version=17`），不配数据库、不配密钥——上面那 11 个测试文件
+全是桩，所以 CI 不会碰到 MySQL，也不会产生任何模型调用费用。
+真跑一次抽取（要 `DASHSCOPE_API_KEY` + MySQL）属于人工验收，故意没放进 CI。
 
 ---
 

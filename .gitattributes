@@ -21,3 +21,8 @@
 *.woff binary
 *.woff2 binary
 *.traineddata binary
+
+# Maven Wrapper 的两个入口对换行符的要求是相反的，必须显式钉住，
+# 否则 Windows 用户 core.autocrlf=true 检出后：mvnw 变成 CRLF 会让 sh 报 "bad interpreter"。
+mvnw       text eol=lf
+mvnw.cmd   text eol=crlf
