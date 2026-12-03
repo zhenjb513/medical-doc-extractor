@@ -413,6 +413,45 @@ cp src/main/resources/application-local.example.yml src/main/resources/applicati
 装的是 Temurin JDK（pom 里 `java.version=17`），不配数据库、不配密钥——上面那 11 个测试文件
 全是桩，所以 CI 不会碰到 MySQL，也不会产生任何模型调用费用。
 真跑一次抽取（要 `DASHSCOPE_API_KEY` + MySQL）属于人工验收，故意没放进 CI。
+同一个文件里还有第二个任务 `docker-image`：不跑测试，只在 runner 自带的 docker 上 `docker build` 根目录的
+`Dockerfile` 并打印镜像大小。这条是给 Dockerfile 本身兜底的——开发机上没装 docker，镜像能不能构建出来
+只有这里第一次真跑。
+
+### 7. 用 Docker 跑（可选）
+
+仓库根有 `Dockerfile`，两段式：`maven:3.9.16-eclipse-temurin-17` 里打包，运行阶段换成 `eclipse-temurin:17-jre`
+并装上 `tesseract-ocr` 和中文语言包。OCR 是通过命令行调 tesseract 的（`OcrService` 里 `ProcessBuilder`），
+镜像里不装它的话图片/扫描件只会解析出空文本。
+
+```bash
+docker build -t extractor .
+
+docker run -p 8081:8081 \
+  -e SPRING_DATASOURCE_URL="jdbc:mysql://host.docker.internal:3306/medical_extractor?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true" \
+  -e DB_PASSWORD=你的MySQL密码 \
+  -e DASHSCOPE_API_KEY=sk-你的密钥 \
+  -v extractor-uploads:/app/uploads \
+  extractor
+```
+
+然后浏览器开 `http://localhost:8081`。前端页面是打进 jar 的（`BOOT-INF/classes/static/index.html`，本机 `package` 产物里已确认存在），
+所以容器里跑起来看到的东西和裸跑 `./mvnw spring-boot:run` 是同一套。
+
+三个坑：
+
+- **容器里的 `localhost` 指容器自己**，所以 `application.yml` 里那个连本机 MySQL 的默认 URL 不能直接用，
+  得用 `SPRING_DATASOURCE_URL` 整个覆盖掉（MySQL 在宿主机就写 `host.docker.internal`；Linux 上这个域名默认不存在，
+  要加 `--add-host=host.docker.internal:host-gateway`，否则就换成宿主机内网 IP）。
+  环境变量优先于配置文件这条是实测过的：把变量指成一个不存在的库名，MySQL 服务端报错时把那个库名原样回显了出来。
+- **镜像里没有 `application-local.yml`**（它被 `.gitignore` 忽略，本来也不该进镜像），所以数据库密码和模型密钥
+  只能靠环境变量传。`DASHSCOPE_API_KEY` 留空会在启动阶段直接失败，不会拖到抽取时才收到一个含义不明的 401。
+- **上传的原件默认落在容器内的 `/app/uploads`**，不挂卷的话容器一删文件就没了（数据库记录跟着库走，不受影响）。
+  评测用的标准答案目录是 `/app/ground_truth`（`APP_GROUND_TRUTH_PATH`），仓库里的 `ground_truth/` 没有 COPY 进镜像，
+  要跑评测得自己挂进去或用 `-e APP_GROUND_TRUTH_PATH=` 指到别处。
+
+镜像的构建**本机没验过**：这台机器上没有 docker 命令行，也连不上 Docker Hub，所以两个基础镜像 tag 是否存在、
+`apt-get` 装 tesseract 那一步能不能过，都要等 CI 的 `docker-image` 任务第一次真跑。这份 Dockerfile 目前是纸面配置，
+构建出来的镜像也没跑过端到端抽取，功能层面仍待人工验收。
 
 ---
 

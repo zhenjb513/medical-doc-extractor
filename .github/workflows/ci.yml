@@ -26,3 +26,21 @@ jobs:
       # 用仓库自带的 Maven Wrapper，不依赖 runner 预装的 Maven 版本
       - name: mvnw test
         run: ./mvnw -B -ntp test
+
+  # Dockerfile 本身不会跑单元测试，只验「镜像能不能构建出来」。
+  # 本机构建机上没有 docker，这条只能靠 CI 覆盖，属于该文件唯一的验证路径。
+  docker-image:
+    name: Dockerfile build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: docker build
+        run: docker build -t extractor:ci .
+
+      # 构建完顺手量一下镜像大小，别让「能过」掩盖住体积失控
+      - name: image size
+        run: docker images extractor:ci
