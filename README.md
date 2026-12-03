@@ -449,9 +449,9 @@ docker run -p 8081:8081 \
   评测用的标准答案目录是 `/app/ground_truth`（`APP_GROUND_TRUTH_PATH`），仓库里的 `ground_truth/` 没有 COPY 进镜像，
   要跑评测得自己挂进去或用 `-e APP_GROUND_TRUTH_PATH=` 指到别处。
 
-镜像的构建**本机没验过**：这台机器上没有 docker 命令行，也连不上 Docker Hub，所以两个基础镜像 tag 是否存在、
-`apt-get` 装 tesseract 那一步能不能过，都要等 CI 的 `docker-image` 任务第一次真跑。这份 Dockerfile 目前是纸面配置，
-构建出来的镜像也没跑过端到端抽取，功能层面仍待人工验收。
+镜像构建**本机跑不了**：这台机器没有 docker 命令行，也连不上 Docker Hub，所以这一段由 CI 的 `docker-image` 任务兜底。
+两个基础镜像 tag 确实存在、运行阶段确实是 apt 系底座、`tesseract-ocr` 加中文语言包装得上——这三点已经由 CI 真跑通过。
+**没验的是容器里的功能**：镜像起起来之后连库、OCR 认中文、跑一次真实抽取都还没实测，属于人工验收范畴。
 
 ---
 
