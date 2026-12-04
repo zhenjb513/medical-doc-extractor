@@ -3,6 +3,7 @@ package com.hospital.extractor.controller;
 import com.hospital.extractor.dto.ApiResponse;
 import com.hospital.extractor.dto.BatchExtractResponseDoc;
 import com.hospital.extractor.dto.ExtractionFailureCode;
+import com.hospital.extractor.dto.ExtractionResultResponseDoc;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -91,6 +92,16 @@ public class ExtractionController {
      * 获取抽取结果
      * GET /api/extraction/{documentId}/result
      */
+    // io.swagger 那个 ApiResponse 和本项目的 ApiResponse 重名，所以只能写全限定名
+    @Operation(summary = "获取抽取结果",
+            responses = {
+                    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                            responseCode = "200",
+                            content = @Content(schema = @Schema(implementation = ExtractionResultResponseDoc.class))),
+                    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                            responseCode = "404",
+                            description = "文档不存在：data 为 null，message 是「文档不存在」")
+            })
     @GetMapping("/{documentId}/result")
     public ApiResponse<Map<String, Object>> getResult(@PathVariable Long documentId) {
         log.info("获取抽取结果, 文档ID: {}", documentId);
