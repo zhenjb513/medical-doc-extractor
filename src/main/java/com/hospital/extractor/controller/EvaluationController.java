@@ -1,6 +1,10 @@
 package com.hospital.extractor.controller;
 
 import com.hospital.extractor.dto.ApiResponse;
+import com.hospital.extractor.dto.EvaluationSummaryResponseDoc;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import com.hospital.extractor.entity.EvaluationResult;
 import com.hospital.extractor.repository.EvaluationResultRepository;
 import com.hospital.extractor.service.EvaluationService;
@@ -116,6 +120,13 @@ public class EvaluationController {
      * GET /api/evaluation/summary?batch=all  库里所有批次混算——数字不再对应任何一次完整评估，
      *                                        要对外引用就别用这条
      */
+    // io.swagger 那个 ApiResponse 和本项目的 ApiResponse 重名，所以只能写全限定名
+    @Operation(summary = "评估汇总",
+            description = "三个口径：不带 batch=最新一轮；batch=xxx=指定批次；batch=all=所有批次混算，"
+                    + "混算的数字不再对应任何一次完整评估，别对外引用。没有评估记录时仍是 200，只有 scope/evalBatchId/batchCount/totalEvaluations 四个键。",
+            responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    content = @Content(schema = @Schema(implementation = EvaluationSummaryResponseDoc.class))))
     @GetMapping("/summary")
     public ApiResponse<Map<String, Object>> getSummary(
             @RequestParam(value = "batch", required = false) String batch) {

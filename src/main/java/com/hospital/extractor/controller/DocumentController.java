@@ -2,11 +2,14 @@ package com.hospital.extractor.controller;
 
 import com.hospital.extractor.dto.ApiResponse;
 import com.hospital.extractor.dto.DocumentCategory;
+import com.hospital.extractor.dto.DocumentListResponseDoc;
 import com.hospital.extractor.dto.ExtractionStatus;
 import com.hospital.extractor.entity.Document;
 import com.hospital.extractor.service.DocumentParserService;
 import com.hospital.extractor.service.DocumentService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -46,6 +49,10 @@ public class DocumentController {
      * 文档列表（分页）
      * GET /api/document/list?page=0&size=10&extractStatus=PENDING&docCategory=DISCHARGE_SUMMARY
      */
+    @Operation(summary = "文档列表（分页）",
+            responses = @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                    responseCode = "200",
+                    content = @Content(schema = @Schema(implementation = DocumentListResponseDoc.class))))
     @GetMapping("/list")
     public ApiResponse<Map<String, Object>> list(
             @RequestParam(defaultValue = "0") int page,

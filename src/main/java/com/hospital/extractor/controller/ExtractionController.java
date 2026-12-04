@@ -4,6 +4,7 @@ import com.hospital.extractor.dto.ApiResponse;
 import com.hospital.extractor.dto.BatchExtractResponseDoc;
 import com.hospital.extractor.dto.ExtractionFailureCode;
 import com.hospital.extractor.dto.ExtractionResultResponseDoc;
+import com.hospital.extractor.dto.ExtractionStatusResponseDoc;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -240,6 +241,16 @@ public class ExtractionController {
      * 获取抽取状态
      * GET /api/extraction/{documentId}/status
      */
+    @Operation(summary = "获取抽取状态",
+            description = "只给轮询用：状态看 data.extractStatus，抽取结果本身不在这个接口里，走 GET /api/extraction/{documentId}/result。",
+            responses = {
+                    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                            responseCode = "200",
+                            content = @Content(schema = @Schema(implementation = ExtractionStatusResponseDoc.class))),
+                    @io.swagger.v3.oas.annotations.responses.ApiResponse(
+                            responseCode = "404",
+                            description = "文档不存在：data 为 null，message 是「文档不存在」")
+            })
     @GetMapping("/{documentId}/status")
     public ApiResponse<Map<String, Object>> getStatus(@PathVariable Long documentId) {
         Optional<Document> docOpt = documentService.getById(documentId);
