@@ -1,5 +1,7 @@
 package com.hospital.extractor.entity;
 
+import com.hospital.extractor.dto.DocumentCategory;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import lombok.Data;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -40,6 +42,7 @@ public class EvaluationResult {
 
     /** 文档类型 */
     @Column(name = "doc_category", length = 50)
+    @Schema(implementation = DocumentCategory.class)
     private String docCategory;
 
     /** 字段召回率 */

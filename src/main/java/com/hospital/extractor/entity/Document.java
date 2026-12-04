@@ -1,5 +1,8 @@
 package com.hospital.extractor.entity;
 
+import com.hospital.extractor.dto.DocumentCategory;
+import com.hospital.extractor.dto.ExtractionStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.persistence.*;
 import lombok.Data;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -48,10 +51,12 @@ public class Document {
 
     /** 文档分类：DISCHARGE_SUMMARY / LAB_REPORT / OUTPATIENT_RECORD / UNKNOWN */
     @Column(name = "doc_category", length = 50)
+    @Schema(implementation = DocumentCategory.class)
     private String docCategory;
 
     /** 抽取状态：PENDING / PROCESSING / COMPLETED / FAILED */
     @Column(name = "extract_status", nullable = false, length = 20)
+    @Schema(implementation = ExtractionStatus.class)
     private String extractStatus = "PENDING";
 
     /** 抽取结果（JSON） */

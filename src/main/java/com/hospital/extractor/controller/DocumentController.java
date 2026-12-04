@@ -1,9 +1,13 @@
 package com.hospital.extractor.controller;
 
 import com.hospital.extractor.dto.ApiResponse;
+import com.hospital.extractor.dto.DocumentCategory;
+import com.hospital.extractor.dto.ExtractionStatus;
 import com.hospital.extractor.entity.Document;
 import com.hospital.extractor.service.DocumentParserService;
 import com.hospital.extractor.service.DocumentService;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -46,7 +50,9 @@ public class DocumentController {
     public ApiResponse<Map<String, Object>> list(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
+            @Parameter(description = "按抽取状态筛选，留空=不限", schema = @Schema(implementation = ExtractionStatus.class))
             @RequestParam(required = false) String extractStatus,
+            @Parameter(description = "按文档类型筛选，留空=不限", schema = @Schema(implementation = DocumentCategory.class))
             @RequestParam(required = false) String docCategory) {
 
         log.info("查询文档列表: page={}, size={}, extractStatus={}, docCategory={}",
